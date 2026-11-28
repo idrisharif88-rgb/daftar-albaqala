@@ -1673,27 +1673,33 @@ Branch `watcher-times`. Server migration **028** (`users.last_seen_at DATETIME(3
 - ⚠️ **MIGRATION 028 REQUIRED** (root): local `daftar_test` + `daftar_db`, then droplet, then
   `git pull` + `pm2 restart daftar-api`, then the Watcher APK.
 
-## Status — BUILT (Phase 45: totals, money arrows, Watcher night) (2026-11-28)
-Branch `totals-arrows`. No migration. Not deployed, not device-tested. Mockup agreed first
-(Design canvas «Totals & Arrows Mockup», 4 phone screens).
-- **Arrows follow the MONEY, not the stored type** (owner): ▲ red = what the contact owes grows,
-  ▼ green = it shrinks. Decided by the role's `growsType` (`isGrowthEntry`) — for a صاحب متجر the
-  «تسجيل دين» entry is stored as 'payment' and still points ▲. Banking-app style: long shaft, round caps
-  (owner asked twice: bolder + longer/professional). `src/components/MoneyArrow.tsx` +
-  `watcher/src/components/MoneyArrow.tsx` (same drawing — keep in step).
-- **Totals per contact, per currency** (▲ sum · ▼ sum · = net):
-  - Daftar Home: one compact line under each contact (`getTotalsByCustomer()`, one grouped query);
-    the balance on the row's end is unchanged.
-  - Daftar contact screen: three boxes in the balance card (`totalsOf(txns)`, whole history);
-    every history row gets an arrow in a tinted circle. `src/components/EntryTotals.tsx`.
-  - Watcher Book + Contact: same, from the server's new `totals: [{currency, debt, payment}]` on
-    `GET /admin/users/:id/customers` and `…/customers/:cid` (live entries only; additive field — an
-    older Watcher ignores it, a newer Watcher on an old server just shows no totals).
-  - Watcher entry rows now read in the role's words (`entryLabel`, a copy of the flavors' labels in
-    `watcher/src/lib/format.ts` — keep in step) instead of «+ دين / − تسديد».
-- **Watcher night follows the phone:** `main.tsx` toggles `.ion-palette-dark` from
-  `prefers-color-scheme` (live), `dark.class.css` imported, the old «force light» rule removed; dark
-  palette = the shop app's (bg #0c1116, primary #2bd17c), header stays #1b5e20. Fixed day colours in
-  `watcher.css` got night overrides (the Note 9 input fix keeps a SOLID dark background).
-- Tests: `admin.book.test.ts` checks `totals`. Deploy order: server (`git pull` + `pm2 restart`) →
-  Watcher APK → shop app.
+## Status — BUILT (Phase 45: payment-bar card, ▼/▲ triangles, Watcher night) (2026-11-28)
+Branch `totals-arrows` (PR #63). No migration. Every look was picked from a mockup first (Design canvas
+«Totals & Arrows Mockup»): arrows «D», card «3», icons «3». Device-installed (groceryDebug + Watcher debug).
+- **Triangles, not arrows** (owner, after 3 rounds): rounded filled triangle. **▼ red = an entry that GROWS
+  the debt, ▲ green = one that settles it** — by the role's `growsType` (`isGrowthEntry`), so a صاحب متجر's
+  stored 'payment' that grows the debt is ▼. Icons only: no words beside them (label kept as aria-label).
+  `src/components/MoneyArrow.tsx` + `watcher/src/components/MoneyArrow.tsx` (same drawing, prop `grows`).
+- **Contact screen card = «payment bar»** (`src/components/EntryTotals.tsx`, Watcher `components/Totals.tsx`):
+  per currency → what is still owed, big (red; green if over-paid; «مسدد» at zero) · a bar of the paid share ·
+  ▲ paid · % · ▼ owed. «الرصيد الحالي» + role label removed. Several currencies → one small «≈ … ريال»
+  at today's rates. Totals = `totalsOf(txns)` (whole history); Watcher = server `totals`.
+- **NOT on the contact lists** (owner): Home and the Watcher's Book stay as they were.
+- **Icon-only buttons** on the Daftar contact screen: دين / تسديد = ▼ / ▲ on red / green; فاتورة = 🛒
+  `cartOutline`, الأصناف = ▦ `gridOutline` (aria-labels keep the words).
+- **History row fix** (seen on حبيبي خوله's entries): the note sat beside the amount; a long note — or
+  the never-wrapping «≈ … سعر الصرف» line — squeezed it into 2-letter lines. Now: top = triangle ·
+  amount / ≈ / date (one line, no seconds) · plain 🖨️ 📎; note + 👤 on full-width lines below. Watcher
+  entries: same top line (triangle · amount over date), note full width, `overflow-wrap: anywhere`.
+- **Server:** `totals: [{currency, debt, payment}]` on `GET /admin/users/:id/customers` and
+  `…/customers/:cid` (live entries; additive). Watcher on an old server shows the old «الرصيد» line.
+- **Watcher night follows the phone:** `main.tsx` toggles `.ion-palette-dark` from `prefers-color-scheme`
+  (live); `dark.class.css`; old «force light» rule removed; shop app's dark palette; header stays #1b5e20;
+  night overrides for watcher.css's fixed colours (Note 9 input fix keeps a SOLID dark background).
+- **Tests:** `transactions.test.ts` (totalsOf), `components/EntryTotals.test.tsx` (card for customer /
+  supplier / settled / over-paid / empty, triangle direction), `data/watcherRoles.test.ts` (Watcher's role
+  words + direction match the flavors — fails if the copy drifts), `admin.book.test.ts` (server totals).
+- Gotcha: the first install was built with plain `vite build` → **no POS** in it. Always
+  `VITE_POS=1 npm run android:grocery`. Android Studio's ▶️ had silently installed nothing — check
+  `adb shell dumpsys package com.shopbookidris.app | grep lastUpdateTime`.
+- Deploy: server (`git pull` + `pm2 restart daftar-api`) → Watcher APK → shop app.

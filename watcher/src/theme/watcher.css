@@ -265,22 +265,26 @@ button.feature { position: relative; border: 0; padding: 0; font: inherit; curso
 :root { --money-up: #c62828; --money-down: #1b5e20; --money-up-soft: rgba(198, 40, 40, 0.1); --money-down-soft: rgba(27, 94, 32, 0.1); }
 :root.ion-palette-dark { --money-up: #ff6b6b; --money-down: #2bd17c; --money-up-soft: rgba(255, 107, 107, 0.14); --money-down-soft: rgba(43, 209, 124, 0.14); }
 .money-arrow { display: inline-flex; align-items: center; justify-content: center; flex: none; }
-.money-arrow--up, .money-up { color: var(--money-up); }
-.money-arrow--down, .money-down { color: var(--money-down); }
+.money-arrow--grows { color: var(--money-up); }
+.money-arrow--settles { color: var(--money-down); }
 .money-arrow--circle { width: 40px; height: 40px; border-radius: 50%; }
-.money-arrow--circle.money-arrow--up { background: var(--money-up-soft); }
-.money-arrow--circle.money-arrow--down { background: var(--money-down-soft); }
+.money-arrow--circle.money-arrow--grows { background: var(--money-up-soft); }
+.money-arrow--circle.money-arrow--settles { background: var(--money-down-soft); }
 
-.totals-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.totals-row > span { display: inline-flex; align-items: center; gap: 3px; }
-.totals { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
-.totals__cur { font-size: 0.8rem; margin-bottom: 4px; opacity: 0.8; }
-.totals__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; text-align: center; }
-.totals__box { border-radius: 10px; padding: 8px 4px; background: rgba(var(--ion-text-color-rgb), 0.06); }
-.totals__box--up { color: var(--money-up); background: var(--money-up-soft); }
-.totals__box--down { color: var(--money-down); background: var(--money-down-soft); }
-.totals__label { display: flex; justify-content: center; align-items: center; gap: 4px; font-size: 0.78rem; }
-.totals__val { font-size: 1.05rem; }
+.pay-card { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; }
+.pay-card__cur { display: flex; flex-direction: column; gap: 12px; }
+.pay-card__amount { text-align: center; font-size: 2.2rem; font-weight: 800; line-height: 1.1; }
+.pay-card__amount small { font-size: 0.42em; opacity: 0.7; }
+.pay-card__amount--owed { color: var(--money-up); }
+.pay-card__amount--over { color: var(--money-down); }
+.pay-card__amount--settled { opacity: 0.6; font-size: 1.6rem; margin-top: 12px; }
+.pay-card__bar { height: 12px; border-radius: 6px; background: var(--money-up-soft); overflow: hidden; }
+.pay-card__fill { height: 100%; border-radius: 6px; background: var(--money-down); }
+.pay-card__row { display: flex; justify-content: space-between; align-items: center; }
+.pay-card__row > span { display: inline-flex; align-items: center; gap: 5px; }
+.pay-card__paid { color: var(--money-down); }
+.pay-card__owed { color: var(--money-up); }
+.pay-card__pct { opacity: 0.6; font-size: 0.85rem; }
 .entry__head { display: flex; align-items: center; gap: 10px; }
 .entry__amt { display: inline-flex; align-items: center; gap: 8px; }
 .entry__amt--debt { color: var(--money-up); }
@@ -316,3 +320,6 @@ button.feature { position: relative; border: 0; padding: 0; font: inherit; curso
 :root.ion-palette-dark ion-alert.confirm-input .alert-input {
   background: #0c1116; border-color: #33414c; -webkit-text-fill-color: #e9eef2;
 }
+.entry__main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.entry__main .entry__date { white-space: nowrap; }
+.entry__note, .entry__server { overflow-wrap: anywhere; line-height: 1.5; }

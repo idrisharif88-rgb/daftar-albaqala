@@ -146,7 +146,7 @@ before changing a feature.** After each phase: full write-up → HISTORY.md, one
 - 42: phone verification, account activation, invoice quick-add, welcome, shop logo + intro.
 - 43: «دفتر النادي» club section (`src/features/club/`). Releases: 2.2 (13), 2.3 (15), 2.4 (16).
 - 44: Watcher times — account card: registration / last transaction / last seen (date + time); entry shows when it reached the server. Migration **028**.
-- 45: totals ▲/▼/net per contact (Daftar + Watcher); arrows follow the money (`growsType`); Watcher night follows the phone.
+- 45: contact card = payment bar (owed · paid bar · ▲/▼), ▼ red grows debt / ▲ green settles (`growsType`), icon-only buttons, history-row note fix; Watcher same + night follows the phone.
 
 ## ⚠️ Rules that still bite (details in HISTORY.md)
 - **Never re-add** `SEND_SMS` (except the `direct` build type, never shipped to Play),

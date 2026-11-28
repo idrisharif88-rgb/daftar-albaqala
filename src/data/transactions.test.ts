@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { balancesUpTo, type Transaction } from './transactions';
+import { balancesUpTo, totalsOf, type Transaction } from './transactions';
 
 const txn = (id: string, type: 'debt' | 'payment', amount: number, currency = 'YER'): Transaction => ({
   id, customer_id: 'c', type, amount, currency: currency as Transaction['currency'],
@@ -25,5 +25,26 @@ describe('balancesUpTo', () => {
 
   it('is empty for an unknown id', () => {
     expect(balancesUpTo(history, 'nope')).toEqual([]);
+  });
+});
+
+// Phase 45: the contact screen's ▼ / ▲ totals come from the whole history.
+describe('totalsOf', () => {
+  it('sums debts and payments per currency, in display order', () => {
+    const totals = totalsOf([
+      txn('a', 'debt', 4500, 'SAR'),
+      txn('b', 'payment', 3000),
+      txn('c', 'debt', 4500),
+      txn('d', 'payment', 500, 'SAR'),
+    ]);
+    expect(totals).toEqual([
+      { currency: 'YER', debt: 4500, payment: 3000 },
+      { currency: 'SAR', debt: 4500, payment: 500 },
+    ]);
+  });
+
+  it('is empty for no history, and folds an unknown currency into the base', () => {
+    expect(totalsOf([])).toEqual([]);
+    expect(totalsOf([txn('x', 'debt', 100, 'XYZ')])).toEqual([{ currency: 'YER', debt: 100, payment: 0 }]);
   });
 });
