@@ -9,7 +9,7 @@ import {
   useIonAlert, useIonActionSheet,
 } from '@ionic/react';
 import {
-  documentTextOutline, createOutline, receiptOutline, pricetagsOutline,
+  documentTextOutline, createOutline, cartOutline, gridOutline,
   attachOutline, trashOutline, addOutline, documentOutline, closeOutline,
   logoWhatsapp, printOutline, speedometerOutline,
 } from 'ionicons/icons';
@@ -50,7 +50,6 @@ import { runSync } from '../data/sync';
 import { useContactNotifier } from '../lib/useContactNotifier';
 import { useLimitGuard } from '../lib/useLimitGuard';
 import { FEATURES } from '../config';
-import BalanceSummary from '../components/BalanceSummary';
 import EntryTotals from '../components/EntryTotals';
 import MoneyArrow from '../components/MoneyArrow';
 import { numericInput, phoneInput } from '../lib/digits';
@@ -99,7 +98,7 @@ const HISTORY_PAGE = 50;
 // options give the same text it did.
 const ENTRY_DATE = new Intl.DateTimeFormat('ar', {
   year: 'numeric', month: 'numeric', day: 'numeric',
-  hour: 'numeric', minute: 'numeric', second: 'numeric',
+  hour: 'numeric', minute: 'numeric',
 });
 
 /** «كل أسبوع» — a reminder interval in words. */
@@ -754,14 +753,9 @@ const CustomerDetail: React.FC = () => {
           </IonText>
         ) : (
           <>
-            {/* Balance summary — one line per currency in play, plus a YER
-                equivalent at today's rates when there is more than one. */}
+            {/* Balance card — the payment bar (components/EntryTotals.tsx). */}
             <div className="balance-card">
-              <div className="balance-card__label">
-                الرصيد الحالي · {roleDef(role).labelAr}
-              </div>
-              <BalanceSummary balances={balances} rates={rates} align="center" />
-              <EntryTotals role={role} totals={totals} variant="card" />
+              <EntryTotals role={role} totals={totals} balances={balances} rates={rates} />
               {(customer.debt_limit !== null || (canRemind && customer.reminder_days !== null)) && (
                 <div className="balance-card__label" style={{ marginTop: 6 }}>
                   {customer.debt_limit !== null && <>حد الدين: {formatMinor(customer.debt_limit)} ريال</>}
@@ -776,12 +770,15 @@ const CustomerDetail: React.FC = () => {
               <IonRow>
                 {[firstType, secondType].map((t) => (
                   <IonCol key={t}>
+                    {/* Icon only (owner): ▼ grows the debt, ▲ settles it. */}
                     <IonButton
                       expand="block"
+                      className="dir-btn"
                       color={directionColor(role, t)}
                       onClick={() => openForm(t)}
+                      aria-label={directionLabel(role, t)}
                     >
-                      {directionLabel(role, t)}
+                      <MoneyArrow grows={isGrowthEntry(role, t)} size={24} />
                     </IonButton>
                   </IonCol>
                 ))}
@@ -797,9 +794,9 @@ const CustomerDetail: React.FC = () => {
                       expand="block"
                       fill="outline"
                       routerLink={`/customers/${customerId}/invoice`}
+                      aria-label="فاتورة"
                     >
-                      <IonIcon slot="start" icon={receiptOutline} />
-                      فاتورة
+                      <IonIcon slot="icon-only" icon={cartOutline} />
                     </IonButton>
                   </IonCol>
                   <IonCol>
@@ -807,9 +804,9 @@ const CustomerDetail: React.FC = () => {
                       expand="block"
                       fill="outline"
                       routerLink={`/customers/${customerId}/items`}
+                      aria-label="الأصناف"
                     >
-                      <IonIcon slot="start" icon={pricetagsOutline} />
-                      الأصناف
+                      <IonIcon slot="icon-only" icon={gridOutline} />
                     </IonButton>
                   </IonCol>
                 </IonRow>
@@ -828,49 +825,45 @@ const CustomerDetail: React.FC = () => {
                   const conversion = describeConversion(t.amount, t.currency, rates);
                   return (
                   <IonItem key={t.id}>
-                    <span slot="start" className="money-arrow-slot">
-                      <MoneyArrow circle size={22} up={isGrowthEntry(role, t.type)} label={directionLabel(role, t.type)} />
-                    </span>
-                    <IonLabel>
-                      <h2 style={{ color: `var(--ion-color-${directionColor(role, t.type)})` }}>
-                        {directionLabel(role, t.type)}
-                      </h2>
-                      {t.note && <p>{t.note}</p>}
-                      <p>{ENTRY_DATE.format(new Date(t.occurred_at))}</p>
-                      {t.recorded_by && <p>👤 {t.recorded_by}</p>}
-                    </IonLabel>
-                    <IonText slot="end" color={directionColor(role, t.type)}>
-                      <div style={{ textAlign: 'end' }}>
-                        <strong>{formatAmount(t.amount, t.currency)}</strong>
-                        {/* Foreign-currency and gold entries also show what they
-                            are worth today — the native figure stays the record. */}
-                        {conversion && (
-                          <div style={{ fontSize: '0.7em', opacity: 0.8 }}>{conversion}</div>
-                        )}
+                    {/* Top line: arrow · amount (+ today's value) · date · print · files.
+                        The note gets its OWN full-width line underneath — squeezed
+                        beside the amount, a long note broke into 2-letter lines. */}
+                    <div className="entry-row">
+                      <div className="entry-row__top">
+                        <MoneyArrow circle size={20} grows={isGrowthEntry(role, t.type)} label={directionLabel(role, t.type)} />
+                        <div className="entry-row__main">
+                          <strong className={`entry-row__amt entry-row__amt--${directionColor(role, t.type)}`}>
+                            {formatAmount(t.amount, t.currency)}
+                          </strong>
+                          {/* Foreign-currency and gold entries also show what they
+                              are worth today — the native figure stays the record. */}
+                          {conversion && <div className="entry-row__conv">{conversion}</div>}
+                          <div className="entry-row__date">{ENTRY_DATE.format(new Date(t.occurred_at))}</div>
+                        </div>
+                        <button
+                          type="button"
+                          className="att-btn att-btn--plain"
+                          onClick={(e) => { e.stopPropagation(); void printEntry(t); }}
+                          aria-label="طباعة"
+                        >
+                          <IonIcon icon={printOutline} />
+                        </button>
+                        {/* Files pinned to this entry — tap to view or add. */}
+                        <button
+                          type="button"
+                          className={`att-btn att-btn--plain${counts.get(t.id) ? ' att-btn--has' : ''}`}
+                          onClick={(e) => { e.stopPropagation(); void openAttachments(t); }}
+                          aria-label="مرفقات"
+                        >
+                          <IonIcon icon={attachOutline} />
+                          {counts.get(t.id) ? (
+                            <span className="att-btn__n">{counts.get(t.id)}</span>
+                          ) : null}
+                        </button>
                       </div>
-                    </IonText>
-                    <button
-                      type="button"
-                      slot="end"
-                      className="att-btn"
-                      onClick={(e) => { e.stopPropagation(); void printEntry(t); }}
-                      aria-label="طباعة"
-                    >
-                      <IonIcon icon={printOutline} />
-                    </button>
-                    {/* Files pinned to this entry — tap to view or add. */}
-                    <button
-                      type="button"
-                      slot="end"
-                      className={`att-btn${counts.get(t.id) ? ' att-btn--has' : ''}`}
-                      onClick={(e) => { e.stopPropagation(); void openAttachments(t); }}
-                      aria-label="مرفقات"
-                    >
-                      <IonIcon icon={attachOutline} />
-                      {counts.get(t.id) ? (
-                        <span className="att-btn__n">{counts.get(t.id)}</span>
-                      ) : null}
-                    </button>
+                      {t.note && <div className="entry-row__note">{t.note}</div>}
+                      {t.recorded_by && <div className="entry-row__by">👤 {t.recorded_by}</div>}
+                    </div>
                   </IonItem>
                   );
                 })}

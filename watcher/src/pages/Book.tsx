@@ -10,7 +10,6 @@ import { downloadOutline, trashOutline } from 'ionicons/icons';
 import { ApiError, ClubSub, Contact, exportBook, getBook, getClub } from '../lib/api';
 import { ROLE_AR, arabicDate, balanceText, isClubRole, isContractorRole } from '../lib/format';
 import { digitsOnly } from '../lib/digits';
-import Totals from '../components/Totals';
 
 // One account's book: its live contacts, each with a balance per currency.
 // Tapping a contact opens its entries (Contact.tsx).
@@ -216,7 +215,6 @@ const Book: React.FC = () => {
               );
             })()}
             <div className="acct__meta">
-              <Totals role={c.role} totals={c.totals} variant="row" />
               {c.balances.length === 0 ? 'مسدد' : c.balances.map(balanceText).join(' · ')}
               <br />
               حركات: {c.transactions_count ?? 0}

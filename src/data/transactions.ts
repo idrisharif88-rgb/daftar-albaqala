@@ -279,23 +279,3 @@ export function totalsOf(txns: Pick<Transaction, 'type' | 'amount' | 'currency'>
   }
   return [...by.values()].sort(byCurrencyOrder);
 }
-
-/** Totals for every contact in ONE grouped query, keyed by contact id. */
-export async function getTotalsByCustomer(): Promise<Map<string, CurrencyTotals[]>> {
-  const db = await getDB();
-  const res = await db.query(
-    `SELECT customer_id, currency,
-            COALESCE(SUM(CASE WHEN type = 'debt'    THEN amount ELSE 0 END), 0) AS debt,
-            COALESCE(SUM(CASE WHEN type = 'payment' THEN amount ELSE 0 END), 0) AS payment
-       FROM transactions GROUP BY customer_id, currency`
-  );
-  const out = new Map<string, CurrencyTotals[]>();
-  for (const row of (res.values ?? []) as
-       { customer_id: string; currency: unknown; debt: number; payment: number }[]) {
-    const list = out.get(row.customer_id) ?? [];
-    list.push({ currency: normalizeCurrency(row.currency), debt: Number(row.debt), payment: Number(row.payment) });
-    out.set(row.customer_id, list);
-  }
-  for (const list of out.values()) list.sort(byCurrencyOrder);
-  return out;
-}

@@ -2,55 +2,41 @@ import type { CurrencyTotals } from '../lib/api';
 import { currencyShort, entryLabel, num, orderedTypes } from '../lib/format';
 import MoneyArrow from './MoneyArrow';
 
-// One contact's totals per currency: ▲ what grew the debt · ▼ what settled it
-// · = the net. `row` = one line per currency on a book's list; `card` = three
-// boxes per currency on the contact screen.
+// The contact screen's balance card — the payment bar, same as the shop app's
+// src/components/EntryTotals.tsx (owner's pick «card 3», 2026-11-28). Per
+// currency: what is still owed (red) · a bar of how much is paid · ▲ paid,
+// %, ▼ owed. Icons, few words. Keep the two in step.
 
-const CURRENCY_LONG: Record<string, string> = {
-  YER: 'ريال يمني', SAR: 'ريال سعودي', USD: 'دولار أمريكي', GOLD: 'ذهب (جرام)',
-};
-
-export const Totals: React.FC<{ role: string; totals?: CurrencyTotals[]; variant: 'row' | 'card' }> = ({
-  role, totals, variant,
-}) => {
-  if (!totals || totals.length === 0) return null;
+export const Totals: React.FC<{ role: string; totals?: CurrencyTotals[] }> = ({ role, totals }) => {
+  if (!totals) return null; // an older server: nothing to draw
+  if (totals.length === 0) return <div className="pay-card__amount pay-card__amount--settled">مسدد</div>;
   const [grows, settles] = orderedTypes(role);
   const pick = (t: CurrencyTotals, type: 'debt' | 'payment') => (type === 'debt' ? t.debt : t.payment);
 
-  if (variant === 'row') {
-    return (
-      <>
-        {totals.map((t) => (
-          <div key={t.currency} className="totals-row">
-            <span className="money-up"><MoneyArrow up size={13} />{num(pick(t, grows))}</span>
-            <span className="money-down"><MoneyArrow up={false} size={13} />{num(pick(t, settles))}</span>
-            <span>{currencyShort(t.currency)}</span>
-          </div>
-        ))}
-      </>
-    );
-  }
-
   return (
-    <div className="totals">
+    <div className="pay-card">
       {totals.map((t) => {
-        const net = t.debt - t.payment;
+        const owed = pick(t, grows);
+        const paid = pick(t, settles);
+        const left = owed - paid;
+        const pct = owed > 0 ? Math.min(100, Math.round((paid / owed) * 100)) : 100;
+        const tone = left > 0 ? 'owed' : left < 0 ? 'over' : 'settled';
         return (
-          <div key={t.currency}>
-            {totals.length > 1 && <div className="totals__cur">{CURRENCY_LONG[t.currency] ?? t.currency}</div>}
-            <div className="totals__grid">
-              <div className="totals__box totals__box--up">
-                <div className="totals__label"><MoneyArrow up size={15} />{entryLabel(role, grows)}</div>
-                <div className="totals__val">{num(pick(t, grows))}</div>
-              </div>
-              <div className="totals__box totals__box--down">
-                <div className="totals__label"><MoneyArrow up={false} size={15} />{entryLabel(role, settles)}</div>
-                <div className="totals__val">{num(pick(t, settles))}</div>
-              </div>
-              <div className="totals__box">
-                <div className="totals__label">الصافي</div>
-                <div className="totals__val">{net === 0 ? 'مسدد' : `${num(net)} ${net > 0 ? 'عليه' : 'له'}`}</div>
-              </div>
+          <div key={t.currency} className="pay-card__cur">
+            <div className={`pay-card__amount pay-card__amount--${tone}`}>
+              {left === 0 ? 'مسدد' : <>{num(left)} <small>{currencyShort(t.currency)}</small></>}
+            </div>
+            <div className="pay-card__bar" role="img" aria-label={`${pct}%`}>
+              <div className="pay-card__fill" style={{ width: `${pct}%` }} />
+            </div>
+            <div className="pay-card__row">
+              <span className="pay-card__paid">
+                <MoneyArrow grows={false} size={15} label={entryLabel(role, settles)} />{num(paid)}
+              </span>
+              <span className="pay-card__pct">{pct}%</span>
+              <span className="pay-card__owed">
+                <MoneyArrow grows size={15} label={entryLabel(role, grows)} />{num(owed)}
+              </span>
             </div>
           </div>
         );
