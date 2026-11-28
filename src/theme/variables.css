@@ -1108,3 +1108,30 @@ ion-modal.danger-modal { --width: min(340px, calc(100% - 40px)); --height: auto;
 .danger__keep { background: #2e7d32; }
 .danger__go { background: #c62828; }
 .danger__btns button:focus-visible { outline: 3px solid var(--ion-text-color); outline-offset: 2px; }
+
+/* ---- Totals + money arrows (Phase 45) ----
+   ▲ red = the debt grows, ▼ green = it shrinks (components/MoneyArrow.tsx). */
+.money-arrow { display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.money-arrow--up { color: var(--ion-color-danger); }
+.money-arrow--down { color: var(--ion-color-success); }
+.money-arrow--circle { width: 40px; height: 40px; border-radius: 50%; }
+.money-arrow--circle.money-arrow--up { background: rgba(var(--ion-color-danger-rgb), 0.12); }
+.money-arrow--circle.money-arrow--down { background: rgba(var(--ion-color-success-rgb), 0.12); }
+.money-up { color: var(--ion-color-danger); }
+.money-down { color: var(--ion-color-success); }
+
+.entry-totals-row { margin-top: 4px; font-size: 0.82em; }
+.entry-totals-row__line { display: flex; align-items: center; gap: 12px; }
+.entry-totals-row__line > span { display: inline-flex; align-items: center; gap: 3px; font-weight: 700; }
+.entry-totals-row__cur { color: var(--ion-color-medium); font-weight: 400 !important; }
+
+.entry-totals { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.entry-totals__curname { font-size: 0.8em; color: var(--ion-color-medium); margin-bottom: 4px; }
+.entry-totals__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; text-align: center; }
+.entry-totals__box { border-radius: 10px; padding: 8px 4px; background: rgba(var(--ion-text-color-rgb, 0, 0, 0), 0.06); }
+.entry-totals__box--up { color: var(--ion-color-danger); background: rgba(var(--ion-color-danger-rgb), 0.12); }
+.entry-totals__box--down { color: var(--ion-color-success); background: rgba(var(--ion-color-success-rgb), 0.12); }
+.entry-totals__label { display: flex; justify-content: center; align-items: center; gap: 4px; font-size: 0.78em; }
+.entry-totals__val { font-size: 1.05em; font-weight: 700; }
+.entry-totals__val small { font-size: 0.7em; font-weight: 400; }
+.money-arrow-slot { display: flex; margin-inline-end: 12px; }

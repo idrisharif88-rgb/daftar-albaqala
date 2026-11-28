@@ -38,7 +38,7 @@ const nowIso = () => new Date().toISOString();
 // Canonical display order, so balances don't reshuffle between screens.
 const CURRENCY_RANK = new Map<string, number>(CURRENCIES.map((c, i) => [c.code, i]));
 
-function byCurrencyOrder(a: CurrencyBalance, b: CurrencyBalance): number {
+function byCurrencyOrder(a: { currency: string }, b: { currency: string }): number {
   return (CURRENCY_RANK.get(a.currency) ?? 99) - (CURRENCY_RANK.get(b.currency) ?? 99);
 }
 
@@ -247,6 +247,53 @@ export async function getBalancesByCustomer(): Promise<Map<string, CurrencyBalan
     if (minor === 0) continue;
     const list = out.get(row.customer_id) ?? [];
     list.push({ currency: normalizeCurrency(row.currency), minor });
+    out.set(row.customer_id, list);
+  }
+  for (const list of out.values()) list.sort(byCurrencyOrder);
+  return out;
+}
+
+// ---- Totals (debts / payments / net) ----
+//
+// What a contact's book adds up to, per currency: everything recorded as
+// 'debt', everything recorded as 'payment'. The net is their difference — the
+// same number as the balance. Which of the two GROWS what is owed is the
+// role's call (roles.ts `growsType`); the screens decide that, not this.
+
+export interface CurrencyTotals {
+  currency: CurrencyCode;
+  /** Sum of 'debt' entries, minor units. */
+  debt: number;
+  /** Sum of 'payment' entries, minor units. */
+  payment: number;
+}
+
+/** Totals from an in-memory history (the detail screen already holds it). */
+export function totalsOf(txns: Pick<Transaction, 'type' | 'amount' | 'currency'>[]): CurrencyTotals[] {
+  const by = new Map<CurrencyCode, CurrencyTotals>();
+  for (const t of txns) {
+    const cur = normalizeCurrency(t.currency);
+    const row = by.get(cur) ?? { currency: cur, debt: 0, payment: 0 };
+    if (t.type === 'debt') row.debt += t.amount; else row.payment += t.amount;
+    by.set(cur, row);
+  }
+  return [...by.values()].sort(byCurrencyOrder);
+}
+
+/** Totals for every contact in ONE grouped query, keyed by contact id. */
+export async function getTotalsByCustomer(): Promise<Map<string, CurrencyTotals[]>> {
+  const db = await getDB();
+  const res = await db.query(
+    `SELECT customer_id, currency,
+            COALESCE(SUM(CASE WHEN type = 'debt'    THEN amount ELSE 0 END), 0) AS debt,
+            COALESCE(SUM(CASE WHEN type = 'payment' THEN amount ELSE 0 END), 0) AS payment
+       FROM transactions GROUP BY customer_id, currency`
+  );
+  const out = new Map<string, CurrencyTotals[]>();
+  for (const row of (res.values ?? []) as
+       { customer_id: string; currency: unknown; debt: number; payment: number }[]) {
+    const list = out.get(row.customer_id) ?? [];
+    list.push({ currency: normalizeCurrency(row.currency), debt: Number(row.debt), payment: Number(row.payment) });
     out.set(row.customer_id, list);
   }
   for (const list of out.values()) list.sort(byCurrencyOrder);

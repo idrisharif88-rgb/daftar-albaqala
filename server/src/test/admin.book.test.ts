@@ -86,11 +86,13 @@ describe('/admin — one account\'s book', () => {
     assert.equal(res.body.customers.length, 1);
     assert.deepEqual(res.body.customers[0].balances, [{ currency: 'YER', balance: 700 }]);
     assert.equal(res.body.customers[0].transactions_count, 2);
+    assert.deepEqual(res.body.customers[0].totals, [{ currency: 'YER', debt: 1000, payment: 300 }]);
 
     res = await request(app).get(`/admin/users/${user}/customers/${c}`).set(auth());
     assert.equal(res.status, 200);
     assert.equal(res.body.transactions.length, 2);
     assert.ok(res.body.transactions.some((t: { id: string }) => t.id === pay));
+    assert.deepEqual(res.body.customer.totals, [{ currency: 'YER', debt: 1000, payment: 300 }]);
   });
 
   test('a contact under the wrong account is 404, read or write', async () => {

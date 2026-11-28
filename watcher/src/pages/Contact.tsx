@@ -10,7 +10,9 @@ import {
   ApiError, Contact as ContactRow, Entry, Role,
   getContact, updateContact, deleteContact, deleteEntry, reverseEntry,
 } from '../lib/api';
-import { ROLE_AR, balanceText, dateTime, money, roleBadge, rolesInSameBook } from '../lib/format';
+import { ROLE_AR, balanceText, dateTime, entryLabel, growsDebt, money, roleBadge, rolesInSameBook } from '../lib/format';
+import MoneyArrow from '../components/MoneyArrow';
+import Totals from '../components/Totals';
 import { digitsOnly } from '../lib/digits';
 import { useAdminCode } from '../lib/useAdminCode';
 
@@ -171,6 +173,7 @@ const Contact: React.FC = () => {
               الرصيد: {contact.balances.length === 0 ? 'مسدد' : contact.balances.map(balanceText).join(' · ')}
               {contact.note && <><br />ملاحظة: {contact.note}</>}
             </div>
+            <Totals role={contact.role} totals={contact.totals} variant="card" />
           </div>
         )}
 
@@ -179,9 +182,16 @@ const Contact: React.FC = () => {
         {entries?.map((t) => (
           <div key={t.id} className="entry">
             <div className="entry__top">
-              <span className={t.type === 'debt' ? 'entry__amt entry__amt--debt' : 'entry__amt entry__amt--pay'}>
-                {t.type === 'debt' ? '+ دين' : '− تسديد'} {money(t.amount, t.currency)}
-              </span>
+              {(() => {
+                const role = contact?.role ?? 'customer';
+                const up = growsDebt(role, t.type);
+                return (
+                  <span className={up ? 'entry__amt entry__amt--debt' : 'entry__amt entry__amt--pay'}>
+                    <MoneyArrow circle size={22} up={up} label={entryLabel(role, t.type)} />
+                    {entryLabel(role, t.type)} {money(t.amount, t.currency)}
+                  </span>
+                );
+              })()}
               <span className="ltr entry__date">{dateTime(t.occurred_at)}</span>
             </div>
             {t.server_updated_at && (

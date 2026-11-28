@@ -1672,3 +1672,28 @@ Branch `watcher-times`. Server migration **028** (`users.last_seen_at DATETIME(3
 - Test: `admin.account.test.ts` «list: last seen + newest transaction time».
 - ⚠️ **MIGRATION 028 REQUIRED** (root): local `daftar_test` + `daftar_db`, then droplet, then
   `git pull` + `pm2 restart daftar-api`, then the Watcher APK.
+
+## Status — BUILT (Phase 45: totals, money arrows, Watcher night) (2026-11-28)
+Branch `totals-arrows`. No migration. Not deployed, not device-tested. Mockup agreed first
+(Design canvas «Totals & Arrows Mockup», 4 phone screens).
+- **Arrows follow the MONEY, not the stored type** (owner): ▲ red = what the contact owes grows,
+  ▼ green = it shrinks. Decided by the role's `growsType` (`isGrowthEntry`) — for a صاحب متجر the
+  «تسجيل دين» entry is stored as 'payment' and still points ▲. Banking-app style: long shaft, round caps
+  (owner asked twice: bolder + longer/professional). `src/components/MoneyArrow.tsx` +
+  `watcher/src/components/MoneyArrow.tsx` (same drawing — keep in step).
+- **Totals per contact, per currency** (▲ sum · ▼ sum · = net):
+  - Daftar Home: one compact line under each contact (`getTotalsByCustomer()`, one grouped query);
+    the balance on the row's end is unchanged.
+  - Daftar contact screen: three boxes in the balance card (`totalsOf(txns)`, whole history);
+    every history row gets an arrow in a tinted circle. `src/components/EntryTotals.tsx`.
+  - Watcher Book + Contact: same, from the server's new `totals: [{currency, debt, payment}]` on
+    `GET /admin/users/:id/customers` and `…/customers/:cid` (live entries only; additive field — an
+    older Watcher ignores it, a newer Watcher on an old server just shows no totals).
+  - Watcher entry rows now read in the role's words (`entryLabel`, a copy of the flavors' labels in
+    `watcher/src/lib/format.ts` — keep in step) instead of «+ دين / − تسديد».
+- **Watcher night follows the phone:** `main.tsx` toggles `.ion-palette-dark` from
+  `prefers-color-scheme` (live), `dark.class.css` imported, the old «force light» rule removed; dark
+  palette = the shop app's (bg #0c1116, primary #2bd17c), header stays #1b5e20. Fixed day colours in
+  `watcher.css` got night overrides (the Note 9 input fix keeps a SOLID dark background).
+- Tests: `admin.book.test.ts` checks `totals`. Deploy order: server (`git pull` + `pm2 restart`) →
+  Watcher APK → shop app.

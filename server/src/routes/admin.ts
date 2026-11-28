@@ -636,11 +636,14 @@ router.post(
 
 type Row = Record<string, unknown>;
 
-/** Per-currency balance (debt − payment) of live entries, keyed by contact. */
+/** Per-currency balance (debt − payment) of live entries, keyed by contact —
+ *  plus the two sums it is made of (the Watcher's ▲ / ▼ totals). */
 async function balancesFor(userId: string, customerId?: string): Promise<Map<string, Row[]>> {
   const [rows] = await pool.query(
     `SELECT customer_id, currency,
             SUM(CASE WHEN type = 'debt' THEN amount ELSE -amount END) AS balance,
+            SUM(CASE WHEN type = 'debt' THEN amount ELSE 0 END) AS debt,
+            SUM(CASE WHEN type = 'payment' THEN amount ELSE 0 END) AS payment,
             COUNT(*) AS n
        FROM transactions
       WHERE user_id = ? AND deleted_at IS NULL ${customerId ? 'AND customer_id = ?' : ''}
@@ -651,7 +654,10 @@ async function balancesFor(userId: string, customerId?: string): Promise<Map<str
   for (const r of rows as Row[]) {
     const key = String(r.customer_id);
     const list = out.get(key) ?? [];
-    list.push({ currency: r.currency, balance: Number(r.balance), count: Number(r.n) });
+    list.push({
+      currency: r.currency, balance: Number(r.balance),
+      debt: Number(r.debt), payment: Number(r.payment), count: Number(r.n),
+    });
     out.set(key, list);
   }
   return out;
@@ -701,6 +707,7 @@ router.get(
       return {
         ...c,
         balances: b.filter((x) => x.balance !== 0).map(({ currency, balance }) => ({ currency, balance })),
+        totals: b.map(({ currency, debt, payment }) => ({ currency, debt, payment })),
         transactions_count: b.reduce((n, x) => n + Number(x.count), 0),
       };
     });
@@ -789,6 +796,7 @@ router.get(
       customer: {
         ...contact,
         balances: balances.filter((x) => x.balance !== 0).map(({ currency, balance }) => ({ currency, balance })),
+        totals: balances.map(({ currency, debt, payment }) => ({ currency, debt, payment })),
       },
       transactions: (rows as Row[]).map((t) => ({ ...t, amount: Number(t.amount) })),
     });

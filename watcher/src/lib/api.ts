@@ -296,6 +296,13 @@ export interface Balance {
   balance: number;
 }
 
+/** Sums of live entries per currency, major units (server ≥ Phase 45). */
+export interface CurrencyTotals {
+  currency: string;
+  debt: number;
+  payment: number;
+}
+
 export interface Contact {
   id: string;
   name: string;
@@ -307,6 +314,8 @@ export interface Contact {
   /** Set for a club subscriber the user deleted in the app — kept and shown grey. */
   deleted_at?: string | null;
   balances: Balance[];
+  /** Missing from an older server — the screens then show no totals. */
+  totals?: CurrencyTotals[];
   transactions_count?: number;
 }
 
