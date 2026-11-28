@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   IonContent, IonHeader, IonPage, IonTitle, IonToolbar, IonButtons, IonButton,
@@ -19,7 +19,7 @@ import {
 import { autoSmsAvailable, autoSmsStatus } from '../data/reminders';
 import { formatMinor, fromMinor } from '../data/money';
 import {
-  listTransactions, getBalances, addTransaction, balancesUpTo,
+  listTransactions, getBalances, addTransaction, balancesUpTo, totalsOf,
   type Transaction, type TxnType,
 } from '../data/transactions';
 import {
@@ -37,7 +37,7 @@ import {
   formatAmount, DEFAULT_RATES, type CurrencyBalance, type CurrencyCode, type Rates,
 } from '../data/currencies';
 import {
-  ROLES, directionColor, hasPriceList, directionLabel, orderedTypes, roleDef, usesMovementNotice,
+  ROLES, directionColor, hasPriceList, directionLabel, isGrowthEntry, orderedTypes, roleDef, usesMovementNotice,
   type ContactRole,
 } from '../data/roles';
 import {
@@ -51,6 +51,8 @@ import { useContactNotifier } from '../lib/useContactNotifier';
 import { useLimitGuard } from '../lib/useLimitGuard';
 import { FEATURES } from '../config';
 import BalanceSummary from '../components/BalanceSummary';
+import EntryTotals from '../components/EntryTotals';
+import MoneyArrow from '../components/MoneyArrow';
 import { numericInput, phoneInput } from '../lib/digits';
 import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory } from '@capacitor/filesystem';
@@ -115,6 +117,8 @@ const CustomerDetail: React.FC = () => {
   const { id: customerId } = useParams<{ id: string }>();
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [txns, setTxns] = useState<Transaction[]>([]);
+  // ▲ / ▼ / net per currency, from the WHOLE history (not only what is drawn).
+  const totals = useMemo(() => totalsOf(txns), [txns]);
   // How many history rows are drawn. A busy shop has hundreds of entries, and
   // drawing them all at once (each row is several Ionic components) is what
   // made opening such a contact slow on the owner's Note 9 — 422 rows. The
@@ -757,6 +761,7 @@ const CustomerDetail: React.FC = () => {
                 الرصيد الحالي · {roleDef(role).labelAr}
               </div>
               <BalanceSummary balances={balances} rates={rates} align="center" />
+              <EntryTotals role={role} totals={totals} variant="card" />
               {(customer.debt_limit !== null || (canRemind && customer.reminder_days !== null)) && (
                 <div className="balance-card__label" style={{ marginTop: 6 }}>
                   {customer.debt_limit !== null && <>حد الدين: {formatMinor(customer.debt_limit)} ريال</>}
@@ -823,6 +828,9 @@ const CustomerDetail: React.FC = () => {
                   const conversion = describeConversion(t.amount, t.currency, rates);
                   return (
                   <IonItem key={t.id}>
+                    <span slot="start" className="money-arrow-slot">
+                      <MoneyArrow circle size={22} up={isGrowthEntry(role, t.type)} label={directionLabel(role, t.type)} />
+                    </span>
                     <IonLabel>
                       <h2 style={{ color: `var(--ion-color-${directionColor(role, t.type)})` }}>
                         {directionLabel(role, t.type)}

@@ -63,13 +63,32 @@
   --app-green-soft: #e8f1e9;
 }
 
-/* Force the light palette even if the device is in dark mode — the brand is
-   green-on-white, and a half-applied dark mode would look broken. */
-:root, .ion-palette-dark, body { color-scheme: light; }
+/* ---- Night: follows the phone (Phase 45) ----
+   main.tsx puts Ionic's `.ion-palette-dark` on <html> while the phone is in
+   dark mode, and takes it off when it switches back — as the shop app does.
+   Colours go DARK by day and BRIGHT by night; the header bar stays the same
+   dark green in both, so white text on it always reads. */
+:root { color-scheme: light; --app-bar: #1b5e20; }
+:root.ion-palette-dark {
+  color-scheme: dark;
+  --ion-background-color: #0c1116;
+  --ion-background-color-rgb: 12, 17, 22;
+  --ion-text-color: #e9eef2;
+  --ion-text-color-rgb: 233, 238, 242;
+  --ion-item-background: #151b22;
+  --app-green-soft: rgba(43, 209, 124, 0.14);
+
+  --ion-color-primary: #2bd17c;
+  --ion-color-primary-rgb: 43, 209, 124;
+  --ion-color-primary-contrast: #0b1117;
+  --ion-color-primary-contrast-rgb: 11, 17, 23;
+  --ion-color-primary-shade: #26b86d;
+  --ion-color-primary-tint: #40d689;
+}
 
 /* ---- Headers: dark-green bar, white title + buttons, across the app. ---- */
 ion-header ion-toolbar {
-  --background: var(--ion-color-primary);
+  --background: var(--app-bar);
   --color: #ffffff;
   --border-color: transparent;
 }

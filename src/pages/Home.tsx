@@ -8,7 +8,7 @@ import {
 import { add, settingsOutline, personCircleOutline, checkmarkCircle } from 'ionicons/icons';
 import { useAuth } from '../lib/auth';
 import { listCustomers, createCustomer, type Customer } from '../data/customers';
-import { getBalancesByCustomer } from '../data/transactions';
+import { getBalancesByCustomer, getTotalsByCustomer, type CurrencyTotals } from '../data/transactions';
 import { runSync, getSyncHealth, needsAttention, onSyncComplete } from '../data/sync';
 import SectionBar from '../features/pos/SectionBar';
 import { getSettings } from '../data/settings';
@@ -17,6 +17,7 @@ import { DEFAULT_RATES, type CurrencyBalance, type Rates } from '../data/currenc
 import { ROLES, roleDef, type ContactRole } from '../data/roles';
 import { pickContact } from '../lib/contacts';
 import BalanceSummary from '../components/BalanceSummary';
+import EntryTotals from '../components/EntryTotals';
 import BookTotals from '../components/BookTotals';
 import { SyncWarning, SYNC_PROBLEM_TEXT } from '../components/SyncWarning';
 import { phoneInput } from '../lib/digits';
@@ -31,6 +32,8 @@ import { VerifyPhoneBanner } from '../components/VerifyPhone';
 interface Row {
   customer: Customer;
   balances: CurrencyBalance[];
+  /** ▲ / ▼ sums per currency, shown under the name. */
+  totals: CurrencyTotals[];
 }
 
 // 'all' is the default tab: most books hold one kind of contact, and making a
@@ -76,11 +79,15 @@ const Home: React.FC = () => {
   const load = useCallback(async () => {
     // One grouped balance query for the whole list instead of one per contact —
     // the old per-row await was an N+1 across the Capacitor bridge.
-    const [customers, settings, currentRates, balancesByCustomer, health] = await Promise.all([
-      listCustomers(), getSettings(), getRates(), getBalancesByCustomer(), getSyncHealth(),
+    const [customers, settings, currentRates, balancesByCustomer, totalsByCustomer, health] = await Promise.all([
+      listCustomers(), getSettings(), getRates(), getBalancesByCustomer(), getTotalsByCustomer(), getSyncHealth(),
     ]);
     setServerSync(await isAccountActive());
-    setRows(customers.map((c) => ({ customer: c, balances: balancesByCustomer.get(c.id) ?? [] })));
+    setRows(customers.map((c) => ({
+      customer: c,
+      balances: balancesByCustomer.get(c.id) ?? [],
+      totals: totalsByCustomer.get(c.id) ?? [],
+    })));
     setStoreName(settings.storeName?.trim() ?? '');
     setOwnerName(settings.ownerName?.trim() ?? '');
     setRates(currentRates);
@@ -260,11 +267,12 @@ const Home: React.FC = () => {
           // Tapping a row opens the customer detail (transactions + add
           // debt/payment).
           <IonList>
-            {visible.map(({ customer, balances }) => (
+            {visible.map(({ customer, balances, totals }) => (
               <IonItem key={customer.id} button routerLink={`/customers/${customer.id}`}>
                 <IonLabel>
                   <h2>{customer.name}</h2>
                   <p>{customer.phone}</p>
+                  <EntryTotals role={customer.role} totals={totals} variant="row" />
                   {/* The role chip only earns its space in a mixed book. */}
                   {showRoleTabs && (
                     <IonChip outline color="medium" style={{ height: 20, fontSize: '0.7em' }}>

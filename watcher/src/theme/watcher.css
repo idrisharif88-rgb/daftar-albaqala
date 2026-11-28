@@ -259,3 +259,60 @@ button.feature { position: relative; border: 0; padding: 0; font: inherit; curso
    marked by a small quiet line — no pill, no dimmed card. */
 .deleted-mark { display: inline-flex; align-items: center; gap: 4px; font-size: 0.78rem; font-weight: 700; color: #b23b3b; white-space: nowrap; }
 .deleted-mark ion-icon { font-size: 15px; }
+
+/* ---- Money arrows + totals (Phase 45) ----
+   ▲ red = the contact's debt grows, ▼ green = it shrinks (components/MoneyArrow.tsx). */
+:root { --money-up: #c62828; --money-down: #1b5e20; --money-up-soft: rgba(198, 40, 40, 0.1); --money-down-soft: rgba(27, 94, 32, 0.1); }
+:root.ion-palette-dark { --money-up: #ff6b6b; --money-down: #2bd17c; --money-up-soft: rgba(255, 107, 107, 0.14); --money-down-soft: rgba(43, 209, 124, 0.14); }
+.money-arrow { display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.money-arrow--up, .money-up { color: var(--money-up); }
+.money-arrow--down, .money-down { color: var(--money-down); }
+.money-arrow--circle { width: 40px; height: 40px; border-radius: 50%; }
+.money-arrow--circle.money-arrow--up { background: var(--money-up-soft); }
+.money-arrow--circle.money-arrow--down { background: var(--money-down-soft); }
+
+.totals-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.totals-row > span { display: inline-flex; align-items: center; gap: 3px; }
+.totals { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.totals__cur { font-size: 0.8rem; margin-bottom: 4px; opacity: 0.8; }
+.totals__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; text-align: center; }
+.totals__box { border-radius: 10px; padding: 8px 4px; background: rgba(var(--ion-text-color-rgb), 0.06); }
+.totals__box--up { color: var(--money-up); background: var(--money-up-soft); }
+.totals__box--down { color: var(--money-down); background: var(--money-down-soft); }
+.totals__label { display: flex; justify-content: center; align-items: center; gap: 4px; font-size: 0.78rem; }
+.totals__val { font-size: 1.05rem; }
+.entry__head { display: flex; align-items: center; gap: 10px; }
+.entry__amt { display: inline-flex; align-items: center; gap: 8px; }
+.entry__amt--debt { color: var(--money-up); }
+.entry__amt--pay { color: var(--money-down); }
+
+/* ---- Night overrides for the fixed day colours above ---- */
+:root.ion-palette-dark .login-brand__tag,
+:root.ion-palette-dark .acct__meta,
+:root.ion-palette-dark .entry__date,
+:root.ion-palette-dark .hint,
+:root.ion-palette-dark .empty { color: #a9b4bd; }
+:root.ion-palette-dark .summary__label,
+:root.ion-palette-dark .acct__phone { color: #c3ccd3; }
+:root.ion-palette-dark .entry__server,
+:root.ion-palette-dark .entry__id { color: #8d99a3; }
+:root.ion-palette-dark .entry__note { color: #d6dde2; }
+:root.ion-palette-dark .acct,
+:root.ion-palette-dark .entry { border-color: rgba(255, 255, 255, 0.12); background: #151b22; }
+:root.ion-palette-dark .badge--none { background: #3a3000; color: #ffd75e; }
+:root.ion-palette-dark .badge--expired { background: #2a3238; color: #b9c4cb; }
+:root.ion-palette-dark .feature--off { background: #2a3238; color: #8d99a3; }
+:root.ion-palette-dark .status-ic--active { color: #2bd17c; }
+:root.ion-palette-dark .deleted-mark { color: #ff8a8a; }
+/* The Note 9 input fix needs a SOLID background, not a white one. */
+:root.ion-palette-dark ion-input input.native-input,
+:root.ion-palette-dark ion-input input.native-input:focus {
+  background: #151b22 !important; color: #e9eef2 !important;
+  -webkit-text-fill-color: #e9eef2 !important; caret-color: #2bd17c; color-scheme: dark;
+}
+:root.ion-palette-dark ion-alert.confirm-delete .alert-message,
+:root.ion-palette-dark ion-alert.confirm-input .alert-message { color: #c3ccd3; }
+:root.ion-palette-dark ion-alert.confirm-delete .alert-input,
+:root.ion-palette-dark ion-alert.confirm-input .alert-input {
+  background: #0c1116; border-color: #33414c; -webkit-text-fill-color: #e9eef2;
+}

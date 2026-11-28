@@ -16,6 +16,8 @@ import '@ionic/react/css/typography.css';
 import '@ionic/react/css/padding.css';
 import '@ionic/react/css/flex-utils.css';
 import '@ionic/react/css/display.css';
+/* Night mode: Ionic's dark palette, on while `.ion-palette-dark` is on <html> (main.tsx). */
+import '@ionic/react/css/palettes/dark.class.css';
 import './theme/variables.css';
 import './theme/watcher.css';
 
