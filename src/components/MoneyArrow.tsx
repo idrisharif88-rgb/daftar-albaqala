@@ -2,7 +2,7 @@
 // pick «D», 2026-11-28): ▼ red when what the contact owes GROWS (a debt),
 // ▲ green when it shrinks (a payment). It follows the money, not the stored
 // type — for a صاحب متجر the debt-growing entry is stored as 'payment' and
-// still points ▼. Icons only: no words beside them (owner).
+// still points ▼. The entry rows show it alone; the direction buttons add a short word (owner, «C»).
 // Same drawing in src/components and watcher/src/components — keep in step.
 
 interface Props {

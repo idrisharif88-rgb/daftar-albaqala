@@ -1134,8 +1134,10 @@ ion-modal.danger-modal { --width: min(340px, calc(100% - 40px)); --height: auto;
 .pay-card__owed { color: var(--ion-color-danger); }
 .pay-card__pct { color: var(--app-muted); font-size: 0.85em; }
 .pay-card__base { text-align: center; color: var(--app-muted); font-size: 0.8rem; }
-/* Icon-only direction buttons: the triangle is white on the red / green fill. */
+/* Direction buttons: white triangle + a short word on the red / green fill. */
 .dir-btn .money-arrow { color: inherit; }
+.dir-btn { --padding-top: 0; --padding-bottom: 0; height: 56px; }
+.dir-btn__word { font-size: 1.2rem; font-weight: 800; margin-inline-start: 8px; }
 
 /* ---- History row (CustomerDetail) ----
    Top: arrow · amount / ≈ value / date · print · files. The note goes on its

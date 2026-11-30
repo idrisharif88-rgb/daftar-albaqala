@@ -37,7 +37,7 @@ import {
   formatAmount, DEFAULT_RATES, type CurrencyBalance, type CurrencyCode, type Rates,
 } from '../data/currencies';
 import {
-  ROLES, directionColor, hasPriceList, directionLabel, isGrowthEntry, orderedTypes, roleDef, usesMovementNotice,
+  ROLES, directionColor, hasPriceList, directionLabel, shortDirectionLabel, isGrowthEntry, orderedTypes, roleDef, usesMovementNotice,
   type ContactRole,
 } from '../data/roles';
 import {
@@ -770,15 +770,15 @@ const CustomerDetail: React.FC = () => {
               <IonRow>
                 {[firstType, secondType].map((t) => (
                   <IonCol key={t}>
-                    {/* Icon only (owner): ▼ grows the debt, ▲ settles it. */}
+                    {/* Triangle + a short word (owner's pick «C»): ▼ grows the debt, ▲ settles it. */}
                     <IonButton
                       expand="block"
                       className="dir-btn"
                       color={directionColor(role, t)}
                       onClick={() => openForm(t)}
-                      aria-label={directionLabel(role, t)}
                     >
-                      <MoneyArrow grows={isGrowthEntry(role, t)} size={24} />
+                      <MoneyArrow grows={isGrowthEntry(role, t)} size={18} />
+                      <span className="dir-btn__word">{shortDirectionLabel(role, t)}</span>
                     </IonButton>
                   </IonCol>
                 ))}

@@ -141,6 +141,15 @@ export function directionLabel(role: string, type: TxnType): string {
   return type === 'debt' ? def.plusAr : def.minusAr;
 }
 
+/** The direction button's word (owner's pick «C», 2026-11-30): the grocery
+ *  pair is cut to «دين» / «تسديد» so it fits beside the triangle; every other
+ *  role's wording is already short and stays as it is. */
+const SHORT_DIRECTION: Record<string, string> = { 'تسجيل دين': 'دين', 'تسديد دفعة': 'تسديد' };
+export function shortDirectionLabel(role: string, type: TxnType): string {
+  const full = directionLabel(role, type);
+  return SHORT_DIRECTION[full] ?? full;
+}
+
 /** Contact-facing label — what the recipient of the SMS/WhatsApp message reads. */
 export function contactDirectionLabel(role: string, type: TxnType): string {
   const def = roleDef(role);
