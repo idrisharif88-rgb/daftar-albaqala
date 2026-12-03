@@ -1703,3 +1703,12 @@ Branch `totals-arrows` (PR #63). No migration. Every look was picked from a mock
   `VITE_POS=1 npm run android:grocery`. Android Studio's ▶️ had silently installed nothing — check
   `adb shell dumpsys package com.shopbookidris.app | grep lastUpdateTime`.
 - Deploy: server (`git pull` + `pm2 restart daftar-api`) → Watcher APK → shop app.
+
+## Status — BUILT (Phase 46: verification code fix + Watcher WhatsApp) (2026-12-03)
+- **Bug:** users got «الرمز غير صحيح». The code was sent as `482 915`; in an Arabic (RTL) message
+  a space between two numbers swaps them → the user saw `915 482`. Tested in a browser
+  (space ❌; no space / dash / LRM / LRI ✅). Fix: the message sends `482915`; the Watcher's own
+  screen keeps `482 915` (shown LTR, correct).
+- **WhatsApp icon** (green) on every account card → opens a chat with that user. Not activated
+  AND unverified → the 5-step activation invite is typed in (`ACTIVATION_INVITE`); otherwise empty.
+- Watcher only — no server or shop-app change. Device-tested by the owner.
