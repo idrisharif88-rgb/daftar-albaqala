@@ -5,7 +5,7 @@ import {
   IonSpinner, IonModal, IonList, IonListHeader, IonItem, IonNote, useIonAlert, useIonToast, useIonRouter,
 } from '@ionic/react';
 import {
-  logOutOutline, refreshOutline, ellipsisVertical, checkmarkCircle, banOutline, shieldOutline, ellipseOutline, logoWhatsapp, keyOutline,
+  logOutOutline, refreshOutline, ellipsisVertical, checkmarkCircle, banOutline, shieldOutline, ellipseOutline, logoWhatsapp,
 } from 'ionicons/icons';
 import { chatOnWhatsApp, ACTIVATION_INVITE, type CodeKind } from '../lib/verification';
 import {
@@ -20,6 +20,10 @@ import { useAuth } from '../lib/auth';
 import { digitsOnly } from '../lib/digits';
 import { dateTime } from '../lib/format';
 import { useAdminCode } from '../lib/useAdminCode';
+
+// «إعادة تعيين كلمة المرور»: a padlock inside a circular arrow (Material
+// Symbols «lock_reset», Apache 2.0) — ionicons has no such icon.
+const LOCK_RESET = `data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M13 3c-4.97 0-9 4.03-9 9H1l4 3.99L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.9 0-3.62-.76-4.88-1.99L6.7 18.42C8.32 20.01 10.55 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm2 8v-1c0-1.1-.9-2-2-2s-2 .9-2 2v1c-.55 0-1 .45-1 1v3c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-3c0-.55-.45-1-1-1zm-1 0h-2v-1c0-.55.45-1 1-1s1 .45 1 1v1z"/></svg>')}`;
 
 type Filter = 'all' | 'active' | 'inactive' | 'suspended';
 
@@ -1004,15 +1008,24 @@ const Accounts: React.FC = () => {
                   <div className="acct__phone">{a.phone}</div>
                 </div>
                 <div className="acct__badges">
-                  {/* Talk to this user on WhatsApp. Not activated + unverified → the
-                      activation steps are typed in; otherwise an empty chat. */}
-                  <IonIcon
-                    className="status-ic status-ic--whatsapp" icon={logoWhatsapp} aria-label="واتساب" title="واتساب"
-                    role="button"
-                    onClick={async () => {
-                      if (!(await chatOnWhatsApp(a.phone, s === 'inactive' && a.phone_verified === false ? ACTIVATION_INVITE : ''))) void presentToast({ message: 'تعذّر فتح واتساب على هذا الهاتف', duration: 2200, color: 'danger' });
-                    }}
-                  />
+                  {/* Contact row (RTL): password-reset request on the right, WhatsApp beside it. */}
+                  <div className="acct__contact">
+                    {a.reset_requested && (
+                      <IonIcon
+                        className="status-ic status-ic--reset" icon={LOCK_RESET} aria-label="نسي كلمة المرور" title="نسي كلمة المرور"
+                        role="button" onClick={() => void sendResetCode(a)}
+                      />
+                    )}
+                    {/* Talk to this user on WhatsApp. Not activated + unverified → the
+                        activation steps are typed in; otherwise an empty chat. */}
+                    <IonIcon
+                      className="status-ic status-ic--whatsapp" icon={logoWhatsapp} aria-label="واتساب" title="واتساب"
+                      role="button"
+                      onClick={async () => {
+                        if (!(await chatOnWhatsApp(a.phone, s === 'inactive' && a.phone_verified === false ? ACTIVATION_INVITE : ''))) void presentToast({ message: 'تعذّر فتح واتساب على هذا الهاتف', duration: 2200, color: 'danger' });
+                      }}
+                    />
+                  </div>
                   {/* Icons, not words: allowed ✓ / suspended ⦸, and a shield while the number is unverified. */}
                   <IonIcon
                     className={`status-ic status-ic--${s === 'activated' ? 'active' : s}`}
@@ -1020,12 +1033,6 @@ const Accounts: React.FC = () => {
                     aria-label={CARD_AR[s]} title={CARD_AR[s]} role="button"
                     onClick={() => sayIcon(CARD_AR[s])}
                   />
-                  {a.reset_requested && (
-                    <IonIcon
-                      className="status-ic status-ic--reset" icon={keyOutline} aria-label="نسي كلمة المرور" title="نسي كلمة المرور"
-                      role="button" onClick={() => void sendResetCode(a)}
-                    />
-                  )}
                   {a.phone_verified === false && (
                     <IonIcon
                       className="status-ic status-ic--unverified" icon={shieldOutline} aria-label="غير متحقق" title="غير متحقق"

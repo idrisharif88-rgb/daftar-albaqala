@@ -219,7 +219,16 @@ ion-alert.feature-legend .alert-message { white-space: pre-line; font-weight: 70
 .status-ic--suspended { color: #c62828; }
 .status-ic--inactive { color: #90a4ae; }
 .status-ic--unverified { color: #b07800; }
-.status-ic--reset { color: #c62828; }
+.status-ic--reset { color: #1b5e20; font-size: 34px; border-radius: 50%; animation: reset-wait 1.6s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { .status-ic--reset { animation: none; } }
+/* A reset request is waiting → the icon breathes with a green ring until handled. */
+@keyframes reset-wait {
+  0%   { transform: scale(1);    box-shadow: 0 0 0 0 rgba(27, 94, 32, 0.45); }
+  50%  { transform: scale(1.12); box-shadow: 0 0 0 9px rgba(27, 94, 32, 0); }
+  100% { transform: scale(1);    box-shadow: 0 0 0 0 rgba(27, 94, 32, 0); }
+}
+
+.acct__contact { display: flex; align-items: center; gap: 6px; }
 .status-ic--whatsapp { color: #25d366; font-size: 38px; }
 
 /* Shop logo (LogoModal) */
@@ -309,6 +318,7 @@ button.feature { position: relative; border: 0; padding: 0; font: inherit; curso
 :root.ion-palette-dark .badge--expired { background: #2a3238; color: #b9c4cb; }
 :root.ion-palette-dark .feature--off { background: #2a3238; color: #8d99a3; }
 :root.ion-palette-dark .status-ic--active { color: #2bd17c; }
+:root.ion-palette-dark .status-ic--reset { color: #2bd17c; }
 :root.ion-palette-dark .deleted-mark { color: #ff8a8a; }
 /* The Note 9 input fix needs a SOLID background, not a white one. */
 :root.ion-palette-dark ion-input input.native-input,
