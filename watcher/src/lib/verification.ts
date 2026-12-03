@@ -7,7 +7,9 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 
 export const APP_NAME = 'فليكتب';
 
-/** «482 915» — easier to read aloud and to copy by eye. */
+/** «482 915» — for the Watcher's own screen only (shown LTR). Never in the
+ *  message: in Arabic text a space between two numbers swaps them, so the user
+ *  saw «915 482» and typed a wrong code (tested 2026-12-03). */
 export function spacedCode(code: string): string {
   return `${code.slice(0, 3)} ${code.slice(3)}`;
 }
@@ -17,7 +19,7 @@ function fullMessage(code: string, bold: (t: string) => string): string {
     bold(`${APP_NAME} | Shopbook`),
     'رمز التحقق الخاص بك هو:',
     '',
-    bold(spacedCode(code)),
+    bold(code), // no space — see spacedCode
     '',
     'أدخل هذا الرمز في التطبيق لتأكيد رقم هاتفك.',
     'صالح لمدة 10 دقائق.',
@@ -55,6 +57,15 @@ export async function sendByWhatsApp(phone: string, code: string): Promise<boole
     return true;
   }
   try { return (await Outbound.openWhatsApp({ phone: intlDigits(phone), text })).opened; } catch { return false; }
+}
+
+/** Open a WhatsApp chat with this number, nothing typed. False = not opened. */
+export async function chatOnWhatsApp(phone: string): Promise<boolean> {
+  if (!isAndroid()) {
+    window.open(`https://wa.me/${intlDigits(phone)}`, '_blank');
+    return true;
+  }
+  try { return (await Outbound.openWhatsApp({ phone: intlDigits(phone), text: '' })).opened; } catch { return false; }
 }
 
 /** Open the messaging app on this number with the short message. */
