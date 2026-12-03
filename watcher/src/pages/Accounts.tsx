@@ -756,7 +756,7 @@ const Accounts: React.FC = () => {
   const deactivate = (a: Account) => {
     presentAlert({
       header: 'إلغاء التفعيل',
-      message: `إلغاء تفعيل «${a.store_name || a.phone}»؟ تتوقف المزامنة.`,
+      message: `إلغاء تفعيل «${a.store_name || a.phone}»؟ يُقفل التطبيق على هاتفه وتتوقف المزامنة.`,
       buttons: [
         { text: 'رجوع', role: 'cancel' },
         {

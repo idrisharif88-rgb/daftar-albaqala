@@ -7,8 +7,7 @@ import {
   getToken, setToken, clearToken, getPhone, setPhone, getDriveAllowed, setDriveAllowed,
   getPosAllowed, setPosAllowed, getPosStaffAllowed, setPosStaffAllowed, getStaff, setStaff, getPosNotesAllowed, setPosNotesAllowed, getMultiDevice, setMultiDevice,
   getAccountType, setAccountType, type AccountType,
-  type StoredStaff,
-} from './storage';
+  type StoredStaff, getAccountGate, setAccountGate, gateOf, type AccountGate } from './storage';
 import { ensureLocalOwner } from '../data/owner';
 import { isOwnerPhone } from '../config';
 import { openLive } from './live';
@@ -70,6 +69,10 @@ interface AuthState {
   /** The number was confirmed with a code. Null = not known yet (offline, or
    *  an older server) — show nothing rather than a wrong prompt. */
   phoneVerified: boolean | null;
+  /** Phase 48: 'verify' / 'activate' = the book stays closed behind AccountLock. */
+  accountGate: AccountGate;
+  /** Set when the developer just activated this account (the lock was open on screen). */
+  justActivated: boolean;
   /** Send the code the developer gave; true once the server confirmed it. */
   verifyPhone: (code: string) => Promise<void>;
   /** Record his answer on the server; resolves once it is stored there. */
@@ -102,6 +105,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [posNotesAllowed, setPosNotesAllowedState] = useState<boolean>(getPosNotesAllowed);
   const [syncConsent, setSyncConsent] = useState<AuthState['syncConsent']>(null);
   const [phoneVerified, setPhoneVerified] = useState<boolean | null>(null);
+  const [gate, setGateState] = useState<AccountGate>(getAccountGate);
+  const [justActivated, setJustActivated] = useState(false);
+  const activatedRef = useRef<boolean | null>(null);
+  const rememberGate = (g: AccountGate | null) => {
+    if (g === null) return;
+    setAccountGate(g);
+    setGateState((cur) => {
+      if (cur !== 'open' && g === 'open') setJustActivated(true);
+      return g;
+    });
+  };
   const rememberNotes = (on: boolean) => {
     setPosNotesAllowed(on);
     setPosNotesAllowedState(on);
@@ -120,6 +134,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Wipe any previous grocer's local data on a user switch BEFORE we flip to
     // authenticated, so AutoSync pulls the new user into a clean store.
     await ensureLocalOwner(res.user.id);
+    // Phase 48: learn whether the account is open BEFORE the book shows.
+    try {
+      const me = await Promise.race([
+        api.me(),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000)),
+      ]);
+      if (me) {
+        activatedRef.current = typeof me.user.activated === 'boolean' ? me.user.activated : null;
+        rememberGate(gateOf(me.user.phone_verified, me.user.activated));
+      }
+    } catch { /* offline: the last answer stands */ }
     // The shop's intro picture, if it has one, must be on the phone BEFORE the
     // book opens — fetched first, so the intro covers the screen instead of
     // appearing over a Home already shown (owner, 2026-11-20). Capped: a slow
@@ -155,6 +180,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const register = useCallback(
     async (phone: string, password: string, storeName: string) => {
       const res = await api.register(phone, password, storeName);
+      rememberGate('verify'); // Phase 48: a new account opens locked
       setToken(res.token);
       rememberPhone(res.user.phone);
       setUser(res.user);
@@ -181,6 +207,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setPosNotesAllowedState(false);
     setSyncConsent(null);
     setPhoneVerified(null);
+    rememberGate('open');
+    setJustActivated(false);
     clearBrandLogo();
     setUser(null);
     setAuthed(false);
@@ -230,6 +258,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       rememberNotes(res.user.pos_notes_enabled === true);
       setSyncConsent(res.user.sync_consent ?? null);
       setPhoneVerified(typeof res.user.phone_verified === 'boolean' ? res.user.phone_verified : null);
+      activatedRef.current = typeof res.user.activated === 'boolean' ? res.user.activated : null;
+      rememberGate(gateOf(res.user.phone_verified, res.user.activated));
       void syncBrandLogo(res.user.brand_logo_at, 'logo');
       void syncBrandLogo(res.user.brand_intro_at, 'intro');
     } catch { /* offline: the last answer stands */ }
@@ -263,6 +293,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const verifyPhone = useCallback(async (code: string) => {
     await api.verifyPhone(code);
     setPhoneVerified(true);
+    if (activatedRef.current !== null) rememberGate(gateOf(true, activatedRef.current));
   }, []);
 
   const answerSyncConsent = useCallback(async (approve: boolean) => {
@@ -286,6 +317,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         posNotesAllowed: authed && posNotesAllowed,
         syncConsent: authed && !staff ? syncConsent : null,
         phoneVerified: authed && !staff ? phoneVerified : null,
+        accountGate: authed && !staff ? gate : 'open',
+        justActivated: authed && !staff && justActivated,
         verifyPhone, answerSyncConsent, refreshAccess,
         login, resetPassword, staffLogin, register, logout,
       }}

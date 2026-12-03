@@ -118,6 +118,8 @@ export interface Me {
   sync_consent?: 'none' | 'pending' | 'approved' | 'rejected';
   /** The number was confirmed with the developer's code (022). Absent on an older server. */
   phone_verified?: boolean;
+  /** The developer activated the account (023). Absent on an older server. */
+  activated?: boolean;
   /** When the shop's own logo last changed (024); null = none. Absent on an older server. */
   brand_logo_at?: string | null;
   /** When the full-screen intro picture last changed (025); null = none. */

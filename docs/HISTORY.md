@@ -1727,3 +1727,20 @@ Branch `totals-arrows` (PR #63). No migration. Every look was picked from a mock
 - **Not done:** other phones stay signed in after a reset (owner tokens carry no version);
   no «تغيير كلمة المرور» in Settings yet.
 - Tests: `server/src/test/passwordReset.test.ts` (8). Deploy: migration 029 → server → Watcher → app.
+
+## Status — BUILT (Phase 48: new accounts locked until verified + activated) (2026-12-03)
+- **Owner's decision (2026-12-03), replacing 2026-11-20's «the book works before verification»:**
+  a new account cannot use the app until its number is confirmed with the WhatsApp code AND the
+  developer activated it — so the number is really the user's, not someone else's.
+- **App:** `AccountLock` replaces the whole router while `accountGate` ≠ `open`:
+  `verify` (code box) → `activate` («بانتظار تفعيل حسابك», spinner) → `open` (+ toast
+  «تم تفعيل حسابك»). Both screens: 🟢 «تواصل معنا» (WhatsApp to `OWNER_PHONE`) + logout.
+  Gate = `/me`'s `phone_verified` + `activated` (`gateOf`), stored in localStorage
+  (`daftar.account-gate`) so an offline launch stays locked; missing = open (old installs,
+  older server). Register sets `verify` at once; login reads `/me` before the book shows.
+  Opens via the existing live `access` event (verify + activation already publish it).
+- **Watcher:** «إلغاء التفعيل» now warns that it locks the app on the user's phone.
+- No server change (`/me` already sent `activated`). Old accounts: all verified + activated (022/023).
+- Browser-tested against the local server: register → screen 1 → code → screen 2 → activate → book.
+- ⚠️ The dev proxy (`vite.config.ts`) points at the LIVE server — a browser test there creates real
+  accounts. Test account `799555123` «بقالة التجربة» was created on production by mistake → delete it.

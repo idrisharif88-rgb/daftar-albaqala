@@ -149,6 +149,7 @@ before changing a feature.** After each phase: full write-up → HISTORY.md, one
 - 45: contact card = payment bar (owed · paid bar · ▲/▼), ▼ red grows debt / ▲ green settles (`growsType`), buttons = ▼ دين / ▲ تسديد (triangle + short word, 2.5), history-row note fix; Watcher same + night follows the phone.
 - 46: verification code sent with no space (RTL swapped the halves → «wrong code»); Watcher 🟢 WhatsApp icon per account, pre-fills activation steps for unverified users.
 - 47: «نسيت كلمة المرور» — login link → Watcher 🔑 → reset code by WhatsApp → user picks the new password. Migration **029**.
+- 48: new accounts locked (`AccountLock`) until number verified + activated (replaces 2026-11-20's «book works before verification»).
 
 ## ⚠️ Rules that still bite (details in HISTORY.md)
 - **Never re-add** `SEND_SMS` (except the `direct` build type, never shipped to Play),
