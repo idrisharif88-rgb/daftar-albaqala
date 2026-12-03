@@ -147,6 +147,7 @@ before changing a feature.** After each phase: full write-up → HISTORY.md, one
 - 43: «دفتر النادي» club section (`src/features/club/`). Releases: 2.2 (13), 2.3 (15), 2.4 (16).
 - 44: Watcher times — account card: registration / last transaction / last seen (date + time); entry shows when it reached the server. Migration **028**.
 - 45: contact card = payment bar (owed · paid bar · ▲/▼), ▼ red grows debt / ▲ green settles (`growsType`), buttons = ▼ دين / ▲ تسديد (triangle + short word, 2.5), history-row note fix; Watcher same + night follows the phone.
+- 46: verification code sent with no space (RTL swapped the halves → «wrong code»); Watcher 🟢 WhatsApp icon per account, pre-fills activation steps for unverified users.
 
 ## ⚠️ Rules that still bite (details in HISTORY.md)
 - **Never re-add** `SEND_SMS` (except the `direct` build type, never shipped to Play),
