@@ -121,7 +121,7 @@ ion-input input.native-input::placeholder {
 .alert-message { white-space: pre-line; }
 
 /* «دفتر المقاول» activation, beside the account's own status. */
-.acct__badges { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.acct__badges { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .badge--contractor { background: #ff6f00; color: #1a1a1a; }
 .badge--club { background: #1565c0; color: #fff; }
 
@@ -219,7 +219,7 @@ ion-alert.feature-legend .alert-message { white-space: pre-line; font-weight: 70
 .status-ic--suspended { color: #c62828; }
 .status-ic--inactive { color: #90a4ae; }
 .status-ic--unverified { color: #b07800; }
-.status-ic--whatsapp { color: #25d366; }
+.status-ic--whatsapp { color: #25d366; font-size: 38px; }
 
 /* Shop logo (LogoModal) */
 .logo-pick { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
