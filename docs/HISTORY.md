@@ -1712,3 +1712,18 @@ Branch `totals-arrows` (PR #63). No migration. Every look was picked from a mock
 - **WhatsApp icon** (green) on every account card → opens a chat with that user. Not activated
   AND unverified → the 5-step activation invite is typed in (`ACTIVATION_INVITE`); otherwise empty.
 - Watcher only — no server or shop-app change. Device-tested by the owner.
+
+## Status — BUILT (Phase 47: «نسيت كلمة المرور») (2026-12-03)
+- **Why:** a user forgot his password; the only way was the Watcher setting one the developer
+  knows (the password should be the user's secret).
+- **Flow:** login screen «نسيت كلمة المرور؟» → phone → «اطلب الرمز» (`POST /auth/forgot-password`,
+  same answer for any number) → Watcher gets 🔑 on the card + a toast (live event `reset_requested`)
+  → tap 🔑 (or «المزيد» → «رمز استعادة كلمة المرور») → `POST /admin/users/:id/reset-code` → code
+  sent by WhatsApp (no space) → user types code + new password ×2 → `POST /auth/reset-password`
+  → signed in. Live event `password_reset` tells the Watcher.
+- **Rules:** same as the verification code (022): hash only, 10 min, 5 tries. Hash salted with
+  `reset:` so a verification code is never a reset code. Separate columns (migration **029**).
+  Staff logins don't get the link (the shop owner resets theirs).
+- **Not done:** other phones stay signed in after a reset (owner tokens carry no version);
+  no «تغيير كلمة المرور» in Settings yet.
+- Tests: `server/src/test/passwordReset.test.ts` (8). Deploy: migration 029 → server → Watcher → app.

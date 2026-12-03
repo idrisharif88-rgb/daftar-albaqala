@@ -77,6 +77,8 @@ interface AuthState {
   /** Re-read what this account may do (pull-to-refresh calls it). */
   refreshAccess: () => Promise<void>;
   login: (phone: string, password: string) => Promise<void>;
+  /** «نسيت كلمة المرور»: the code + a new password; signs in like login. */
+  resetPassword: (phone: string, code: string, password: string) => Promise<void>;
   staffLogin: (phone: string, password: string) => Promise<void>;
   register: (phone: string, password: string, storeName: string) => Promise<void>;
   logout: () => void;
@@ -110,8 +112,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setPhoneState(value);
   };
 
-  const login = useCallback(async (phone: string, password: string) => {
-    const res = await api.login(phone, password);
+  // What every owner sign-in does with the server's answer.
+  const signedIn = async (res: api.AuthResult) => {
     setToken(res.token);
     rememberPhone(res.user.phone);
     setUser(res.user);
@@ -125,6 +127,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await withTimeout(prefetchBrand(rememberType), 5000);
     markIntroPending();
     setAuthed(true);
+  };
+
+  const login = useCallback(async (phone: string, password: string) => {
+    await signedIn(await api.login(phone, password));
+  }, []);
+
+  // «نسيت كلمة المرور» (029): the server answers like a login.
+  const resetPassword = useCallback(async (phone: string, code: string, password: string) => {
+    await signedIn(await api.resetPassword(phone, code, password));
   }, []);
 
   // A staff member of someone's shop. Their local store is keyed by their OWN
@@ -276,7 +287,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         syncConsent: authed && !staff ? syncConsent : null,
         phoneVerified: authed && !staff ? phoneVerified : null,
         verifyPhone, answerSyncConsent, refreshAccess,
-        login, staffLogin, register, logout,
+        login, resetPassword, staffLogin, register, logout,
       }}
     >
       {children}

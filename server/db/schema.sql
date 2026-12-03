@@ -42,6 +42,10 @@ CREATE TABLE IF NOT EXISTS users (
   brand_intro_at           DATETIME(3)     NULL,
   account_type             VARCHAR(16)     NOT NULL DEFAULT 'grocery', -- نوع الحساب: grocery | club «دفتر النادي» (026)
   last_seen_at             DATETIME(3)     NULL,                     -- آخر استخدام للتطبيق (طلب مُصادَق أو دخول) (028)
+  reset_requested_at       DATETIME        NULL,                     -- طلب «نسيت كلمة المرور» من شاشة الدخول (029)
+  reset_code_hash          CHAR(64)        NULL,                     -- تجزئة رمز الاستعادة، لا الرمز نفسه (029)
+  reset_code_expires_at    DATETIME        NULL,
+  reset_attempts           TINYINT UNSIGNED NOT NULL DEFAULT 0,
 
   created_at               DATETIME        NOT NULL,
   updated_at               DATETIME        NOT NULL,

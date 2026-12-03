@@ -94,6 +94,8 @@ export interface Account {
   has_logo?: boolean;
   /** …and a full-screen intro picture after sign-in (025). */
   has_intro?: boolean;
+  /** Asked «نسيت كلمة المرور» and not reset yet (029). */
+  reset_requested?: boolean;
   /** Which section the app opens: the grocery book or «دفتر النادي» (026). */
   account_type?: 'grocery' | 'club';
   /** The shop owner may see the report per staff member (the developer always can). */
@@ -142,6 +144,11 @@ export interface VerificationCode { code: string; phone: string; expires_at: str
 /** A fresh 6-digit code for this account (an older one stops working). Shown once. */
 export function issueVerificationCode(id: string): Promise<VerificationCode> {
   return request(`/admin/users/${encodeURIComponent(id)}/verification-code`, { method: 'POST' });
+}
+
+/** A fresh password-reset code (029): the user types it with a new password of their own. */
+export function issueResetCode(id: string): Promise<VerificationCode> {
+  return request(`/admin/users/${encodeURIComponent(id)}/reset-code`, { method: 'POST' });
 }
 
 /** The shop's own logo on Home: a ≤256 px image data URL, or null to remove. */

@@ -5,14 +5,14 @@ import {
 } from '@ionic/react';
 import { logoWhatsapp, chatbubbleEllipsesOutline, copyOutline, refreshOutline } from 'ionicons/icons';
 import type { VerificationCode } from '../lib/api';
-import { sendBySms, sendByWhatsApp, spacedCode, whatsappMessage } from '../lib/verification';
+import { sendBySms, sendByWhatsApp, spacedCode, codeWhatsApp, type CodeKind } from '../lib/verification';
 
 // Shows a freshly issued verification code ONCE and hands it to WhatsApp or
 // the messaging app, already worded. The server never shows it again; closing
 // this sheet and issuing another code makes the first one stop working.
 
 interface Props {
-  issued: (VerificationCode & { name: string }) | null;
+  issued: (VerificationCode & { name: string; kind?: CodeKind }) | null;
   onClose: () => void;
   onNewCode: () => void;
 }
@@ -34,6 +34,7 @@ const VerificationModal: React.FC<Props> = ({ issued, onClose, onNewCode }) => {
     return () => clearInterval(t);
   }, [issued]);
 
+  const kind: CodeKind = issued?.kind ?? 'verify';
   const expired = issued ? new Date(issued.expires_at).getTime() <= now : false;
   const failed = (what: string) =>
     void presentToast({ message: `تعذّر فتح ${what} على هذا الهاتف`, duration: 2200, color: 'danger' });
@@ -41,7 +42,7 @@ const VerificationModal: React.FC<Props> = ({ issued, onClose, onNewCode }) => {
   const copy = async () => {
     if (!issued) return;
     try {
-      await navigator.clipboard.writeText(whatsappMessage(issued.code));
+      await navigator.clipboard.writeText(codeWhatsApp(issued.code, kind));
       void presentToast({ message: 'نُسخت الرسالة', duration: 1500, color: 'success' });
     } catch { failed('الحافظة'); }
   };
@@ -50,7 +51,7 @@ const VerificationModal: React.FC<Props> = ({ issued, onClose, onNewCode }) => {
     <IonModal isOpen={issued !== null} onDidDismiss={onClose}>
       <IonHeader>
         <IonToolbar>
-          <IonTitle>رمز التحقق</IonTitle>
+          <IonTitle>{kind === 'reset' ? 'رمز استعادة كلمة المرور' : 'رمز التحقق'}</IonTitle>
           <IonButtons slot="end"><IonButton onClick={onClose}>إغلاق</IonButton></IonButtons>
         </IonToolbar>
       </IonHeader>
@@ -67,12 +68,12 @@ const VerificationModal: React.FC<Props> = ({ issued, onClose, onNewCode }) => {
             {!expired ? (
               <div className="verify__send">
                 <IonButton expand="block" color="success"
-                  onClick={async () => { if (!(await sendByWhatsApp(issued.phone, issued.code))) failed('واتساب'); }}>
+                  onClick={async () => { if (!(await sendByWhatsApp(issued.phone, issued.code, kind))) failed('واتساب'); }}>
                   <IonIcon slot="start" icon={logoWhatsapp} />
                   إرسال عبر واتساب
                 </IonButton>
                 <IonButton expand="block" fill="outline"
-                  onClick={async () => { if (!(await sendBySms(issued.phone, issued.code))) failed('الرسائل'); }}>
+                  onClick={async () => { if (!(await sendBySms(issued.phone, issued.code, kind))) failed('الرسائل'); }}>
                   <IonIcon slot="start" icon={chatbubbleEllipsesOutline} />
                   إرسال برسالة نصية
                 </IonButton>

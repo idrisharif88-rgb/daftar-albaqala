@@ -14,6 +14,7 @@ import { eraseAccount } from '../account/erase';
 import { buildStaffReport, validRange } from '../pos/staffReport';
 import { issueTicket, publish } from '../live/hub';
 import { issueCode } from '../account/phoneVerification';
+import { issueResetCode } from '../account/passwordReset';
 import { validLogo, brandKind, BRAND_COLUMNS } from '../account/brandLogo';
 
 // The Watcher app's API: the owner's view over EVERY account.
@@ -93,7 +94,7 @@ router.get(
                  WHERE s.user_id = u.id AND s.\`key\` = 'contractor_store_name') AS contractor_store_name,
               u.plan,
               u.subscription_status, u.subscription_expires_at, u.drive_backup, u.pos_enabled, u.pos_staff_enabled,
-              u.contractor_status, u.sync_consent, u.pos_notes_enabled, u.pos_report_enabled, u.multi_device, u.phone_verified_at, u.activated_at, u.brand_logo_at, u.brand_intro_at, u.account_type, u.created_at,
+              u.contractor_status, u.sync_consent, u.pos_notes_enabled, u.pos_report_enabled, u.multi_device, u.phone_verified_at, u.activated_at, u.brand_logo_at, u.brand_intro_at, u.account_type, u.reset_requested_at, u.created_at,
               (SELECT COUNT(*) FROM customers c
                  WHERE c.user_id = u.id AND c.deleted_at IS NULL) AS customers_count,
               (SELECT COUNT(*) FROM transactions t
@@ -122,6 +123,7 @@ router.get(
       activated: r.activated_at != null,
       has_logo: r.brand_logo_at != null,
       has_intro: r.brand_intro_at != null,
+      reset_requested: r.reset_requested_at != null,
     }));
     return res.json({ users });
   })
@@ -402,6 +404,20 @@ router.post(
   '/users/:id/verification-code',
   asyncHandler(async (req, res) => {
     const issued = await issueCode(req.params.id);
+    if (!issued) return res.status(404).json({ error: 'user not found' });
+    return res.json(issued);
+  }),
+);
+
+// POST /admin/users/:id/reset-code → { code, phone, expires_at }
+// «نسيت كلمة المرور» (029): a fresh 6-digit code the user types with a NEW
+// password of their own. Shown once, sent from the developer's WhatsApp.
+// No authenticator code: like the verification code, issuing changes nothing
+// until the USER types it — and the developer never learns the password.
+router.post(
+  '/users/:id/reset-code',
+  asyncHandler(async (req, res) => {
+    const issued = await issueResetCode(req.params.id);
     if (!issued) return res.status(404).json({ error: 'user not found' });
     return res.json(issued);
   }),

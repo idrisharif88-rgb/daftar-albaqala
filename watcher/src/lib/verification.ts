@@ -31,6 +31,26 @@ function fullMessage(code: string, bold: (t: string) => string): string {
 }
 
 export const whatsappMessage = (code: string): string => fullMessage(code, (t) => `*${t}*`);
+
+export type CodeKind = 'verify' | 'reset';
+
+/** «نسيت كلمة المرور» (029): same rules as above — the code with no space. */
+function resetMessage(code: string, bold: (t: string) => string): string {
+  return [
+    bold(`${APP_NAME} | Shopbook`),
+    'رمز استعادة كلمة المرور:',
+    '',
+    bold(code), // no space — see spacedCode
+    '',
+    'أدخله في التطبيق مع كلمة المرور الجديدة التي تختارها أنت.',
+    'صالح لمدة 10 دقائق.',
+    '',
+    '🔒 لا تشارك هذا الرمز مع أي شخص. لن نطلب منك كلمة مرورك أبداً.',
+  ].join('\n');
+}
+const pick = (kind: CodeKind) => (kind === 'reset' ? resetMessage : fullMessage);
+export const codeWhatsApp = (code: string, kind: CodeKind = 'verify'): string => pick(kind)(code, (t) => `*${t}*`);
+export const codeSms = (code: string, kind: CodeKind = 'verify'): string => pick(kind)(code, (t) => t);
 export const smsMessage = (code: string): string => fullMessage(code, (t) => t);
 
 /** Local number → international digits (Yemen 967), as WhatsApp expects. */
@@ -50,8 +70,8 @@ const Outbound = registerPlugin<OutboundPlugin>('Outbound');
 const isAndroid = () => Capacitor.getPlatform() === 'android';
 
 /** Open WhatsApp on this number with the code message. False = not opened. */
-export async function sendByWhatsApp(phone: string, code: string): Promise<boolean> {
-  const text = whatsappMessage(code);
+export async function sendByWhatsApp(phone: string, code: string, kind: CodeKind = 'verify'): Promise<boolean> {
+  const text = codeWhatsApp(code, kind);
   if (!isAndroid()) {
     window.open(`https://wa.me/${intlDigits(phone)}?text=${encodeURIComponent(text)}`, '_blank');
     return true;
@@ -80,8 +100,8 @@ export async function chatOnWhatsApp(phone: string, text = ''): Promise<boolean>
 }
 
 /** Open the messaging app on this number with the short message. */
-export async function sendBySms(phone: string, code: string): Promise<boolean> {
-  const text = smsMessage(code);
+export async function sendBySms(phone: string, code: string, kind: CodeKind = 'verify'): Promise<boolean> {
+  const text = codeSms(code, kind);
   if (!isAndroid()) {
     window.open(`sms:${intlDigits(phone)}?body=${encodeURIComponent(text)}`, '_blank');
     return true;
