@@ -59,13 +59,24 @@ export async function sendByWhatsApp(phone: string, code: string): Promise<boole
   try { return (await Outbound.openWhatsApp({ phone: intlDigits(phone), text })).opened; } catch { return false; }
 }
 
-/** Open a WhatsApp chat with this number, nothing typed. False = not opened. */
-export async function chatOnWhatsApp(phone: string): Promise<boolean> {
+/** Nudge for an account not activated yet (wording approved 2026-12-03). */
+export const ACTIVATION_INVITE = [
+  'مرحباً 👋 حسابك في *فليكتب* جاهز، بقي تفعيله:',
+  '1️⃣ افتح التطبيق',
+  '2️⃣ اضغط «أكّد رقم هاتفك»',
+  '3️⃣ أدخل الرمز الذي نرسله لك',
+  '✅ نفعّل حسابك فوراً',
+  'ردّ بـ «نعم» لنرسل الرمز',
+].join('\n');
+
+/** Open a WhatsApp chat with this number, `text` typed in (empty = nothing). False = not opened. */
+export async function chatOnWhatsApp(phone: string, text = ''): Promise<boolean> {
   if (!isAndroid()) {
-    window.open(`https://wa.me/${intlDigits(phone)}`, '_blank');
+    const q = text ? `?text=${encodeURIComponent(text)}` : '';
+    window.open(`https://wa.me/${intlDigits(phone)}${q}`, '_blank');
     return true;
   }
-  try { return (await Outbound.openWhatsApp({ phone: intlDigits(phone), text: '' })).opened; } catch { return false; }
+  try { return (await Outbound.openWhatsApp({ phone: intlDigits(phone), text })).opened; } catch { return false; }
 }
 
 /** Open the messaging app on this number with the short message. */

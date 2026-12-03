@@ -7,7 +7,7 @@ import {
 import {
   logOutOutline, refreshOutline, ellipsisVertical, checkmarkCircle, banOutline, shieldOutline, ellipseOutline, logoWhatsapp,
 } from 'ionicons/icons';
-import { chatOnWhatsApp } from '../lib/verification';
+import { chatOnWhatsApp, ACTIVATION_INVITE } from '../lib/verification';
 import {
   Account, ApiError, Status, listAccounts, setAccountStatus, setContractorStatus, setDriveBackup, setPosAccess, setPosStaffAccess, setPosNotesAccess, setPosReportAccess, requestSync, setMultiDevice,
   deleteAccount, setStoreName, setPassword, issueVerificationCode, VerificationCode, setActivation, setLogo, setAccountType,
@@ -976,12 +976,13 @@ const Accounts: React.FC = () => {
                   <div className="acct__phone">{a.phone}</div>
                 </div>
                 <div className="acct__badges">
-                  {/* Talk to this user on WhatsApp (empty chat, the developer types). */}
+                  {/* Talk to this user on WhatsApp. Not activated + unverified → the
+                      activation steps are typed in; otherwise an empty chat. */}
                   <IonIcon
                     className="status-ic status-ic--whatsapp" icon={logoWhatsapp} aria-label="واتساب" title="واتساب"
                     role="button"
                     onClick={async () => {
-                      if (!(await chatOnWhatsApp(a.phone))) void presentToast({ message: 'تعذّر فتح واتساب على هذا الهاتف', duration: 2200, color: 'danger' });
+                      if (!(await chatOnWhatsApp(a.phone, s === 'inactive' && a.phone_verified === false ? ACTIVATION_INVITE : ''))) void presentToast({ message: 'تعذّر فتح واتساب على هذا الهاتف', duration: 2200, color: 'danger' });
                     }}
                   />
                   {/* Icons, not words: allowed ✓ / suspended ⦸, and a shield while the number is unverified. */}
