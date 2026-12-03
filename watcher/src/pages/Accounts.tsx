@@ -5,12 +5,12 @@ import {
   IonSpinner, IonModal, IonList, IonListHeader, IonItem, IonNote, useIonAlert, useIonToast, useIonRouter,
 } from '@ionic/react';
 import {
-  logOutOutline, refreshOutline, ellipsisVertical, checkmarkCircle, banOutline, shieldOutline, ellipseOutline, logoWhatsapp,
+  logOutOutline, refreshOutline, ellipsisVertical, checkmarkCircle, banOutline, shieldOutline, ellipseOutline, logoWhatsapp, keyOutline,
 } from 'ionicons/icons';
-import { chatOnWhatsApp, ACTIVATION_INVITE } from '../lib/verification';
+import { chatOnWhatsApp, ACTIVATION_INVITE, type CodeKind } from '../lib/verification';
 import {
   Account, ApiError, Status, listAccounts, setAccountStatus, setContractorStatus, setDriveBackup, setPosAccess, setPosStaffAccess, setPosNotesAccess, setPosReportAccess, requestSync, setMultiDevice,
-  deleteAccount, setStoreName, setPassword, issueVerificationCode, VerificationCode, setActivation, setLogo, setAccountType,
+  deleteAccount, setStoreName, setPassword, issueVerificationCode, issueResetCode, VerificationCode, setActivation, setLogo, setAccountType,
 } from '../lib/api';
 import VerificationModal from '../components/VerificationModal';
 import LogoModal, { type BrandKind } from '../components/LogoModal';
@@ -91,7 +91,7 @@ const Accounts: React.FC = () => {
   const router = useIonRouter();
   const { ask, modal } = useAdminCode();
   // The code just issued, shown once in VerificationModal.
-  const [issued, setIssued] = useState<(VerificationCode & { name: string; id: string }) | null>(null);
+  const [issued, setIssued] = useState<(VerificationCode & { name: string; id: string; kind: CodeKind }) | null>(null);
   // The account whose logo sheet is open.
   const [logoFor, setLogoFor] = useState<{ id: string; name: string; hasLogo: boolean; kind: BrandKind } | null>(null);
 
@@ -117,9 +117,20 @@ const Accounts: React.FC = () => {
       void load();
       return;
     }
+    if (event === 'reset_requested') {
+      void presentToast({ message: `🔑 ${name} نسي كلمة المرور — أرسل له رمزاً`, duration: 3500, position: 'top', color: 'warning' });
+      void load();
+      return;
+    }
+    if (event === 'password_reset') {
+      void presentToast({ message: `✓ ${name} غيّر كلمة المرور`, duration: 2500, position: 'top', color: 'success' });
+      setIssued((cur) => (cur && cur.id === data.id && cur.kind === 'reset' ? null : cur));
+      void load();
+      return;
+    }
     if (event === 'verified') {
       void presentToast({ message: `✓ ${name} تحقق من رقمه`, duration: 2500, position: 'top', color: 'success' });
-      setIssued((cur) => (cur && cur.id === data.id ? null : cur)); // its job is done
+      setIssued((cur) => (cur && cur.id === data.id && cur.kind === 'verify' ? null : cur)); // its job is done
       void load();
       return;
     }
@@ -620,7 +631,20 @@ const Accounts: React.FC = () => {
     setBusyId(a.id);
     try {
       const code = await issueVerificationCode(a.id);
-      setIssued({ ...code, id: a.id, name: a.store_name || 'بدون اسم' });
+      setIssued({ ...code, id: a.id, name: a.store_name || 'بدون اسم', kind: 'verify' });
+    } catch (err) {
+      void presentToast({ message: err instanceof ApiError ? err.message : 'تعذّر إنشاء الرمز', duration: 2500, color: 'danger' });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  // «نسيت كلمة المرور» (029): a reset code; the user picks the new password.
+  const sendResetCode = async (a: Account) => {
+    setBusyId(a.id);
+    try {
+      const code = await issueResetCode(a.id);
+      setIssued({ ...code, id: a.id, name: a.store_name || 'بدون اسم', kind: 'reset' });
     } catch (err) {
       void presentToast({ message: err instanceof ApiError ? err.message : 'تعذّر إنشاء الرمز', duration: 2500, color: 'danger' });
     } finally {
@@ -732,7 +756,7 @@ const Accounts: React.FC = () => {
   const deactivate = (a: Account) => {
     presentAlert({
       header: 'إلغاء التفعيل',
-      message: `إلغاء تفعيل «${a.store_name || a.phone}»؟ تتوقف المزامنة.`,
+      message: `إلغاء تفعيل «${a.store_name || a.phone}»؟ يُقفل التطبيق على هاتفه وتتوقف المزامنة.`,
       buttons: [
         { text: 'رجوع', role: 'cancel' },
         {
@@ -898,6 +922,10 @@ const Accounts: React.FC = () => {
               <IonNote slot="end">{managed.has_intro ? 'موجودة' : 'لا توجد'}</IonNote>
             </IonItem>
             <IonItem button detail onClick={() => pick(rename)}><IonLabel>تغيير الاسم</IonLabel></IonItem>
+            <IonItem button detail onClick={() => pick((a) => void sendResetCode(a))}>
+              <IonLabel>رمز استعادة كلمة المرور</IonLabel>
+              {managed.reset_requested && <IonNote slot="end" color="warning">🔑 طلب</IonNote>}
+            </IonItem>
             <IonItem button detail onClick={() => pick(changePassword)}><IonLabel>كلمة المرور</IonLabel></IonItem>
 
             <IonListHeader><IonLabel>منطقة الخطر</IonLabel></IonListHeader>
@@ -992,6 +1020,12 @@ const Accounts: React.FC = () => {
                     aria-label={CARD_AR[s]} title={CARD_AR[s]} role="button"
                     onClick={() => sayIcon(CARD_AR[s])}
                   />
+                  {a.reset_requested && (
+                    <IonIcon
+                      className="status-ic status-ic--reset" icon={keyOutline} aria-label="نسي كلمة المرور" title="نسي كلمة المرور"
+                      role="button" onClick={() => void sendResetCode(a)}
+                    />
+                  )}
                   {a.phone_verified === false && (
                     <IonIcon
                       className="status-ic status-ic--unverified" icon={shieldOutline} aria-label="غير متحقق" title="غير متحقق"
@@ -1043,7 +1077,7 @@ const Accounts: React.FC = () => {
         onClose={() => setIssued(null)}
         onNewCode={() => {
           const a = accounts?.find((x) => x.id === issued?.id);
-          if (a) void sendCode(a);
+          if (a) void (issued?.kind === 'reset' ? sendResetCode(a) : sendCode(a));
         }}
       />
     </IonPage>

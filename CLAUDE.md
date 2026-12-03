@@ -148,6 +148,8 @@ before changing a feature.** After each phase: full write-up → HISTORY.md, one
 - 44: Watcher times — account card: registration / last transaction / last seen (date + time); entry shows when it reached the server. Migration **028**.
 - 45: contact card = payment bar (owed · paid bar · ▲/▼), ▼ red grows debt / ▲ green settles (`growsType`), buttons = ▼ دين / ▲ تسديد (triangle + short word, 2.5), history-row note fix; Watcher same + night follows the phone.
 - 46: verification code sent with no space (RTL swapped the halves → «wrong code»); Watcher 🟢 WhatsApp icon per account, pre-fills activation steps for unverified users.
+- 47: «نسيت كلمة المرور» — login link → Watcher 🔑 → reset code by WhatsApp → user picks the new password. Migration **029**.
+- 48: new accounts locked (`AccountLock`) until number verified + activated (replaces 2026-11-20's «book works before verification»).
 
 ## ⚠️ Rules that still bite (details in HISTORY.md)
 - **Never re-add** `SEND_SMS` (except the `direct` build type, never shipped to Play),
@@ -155,7 +157,7 @@ before changing a feature.** After each phase: full write-up → HISTORY.md, one
   Check the **merged** manifest (rebuild first — stale merged manifests lie).
 - **Hand-written SQL on `customers`** MUST set `updated_at=UTC_TIMESTAMP()` or phones discard it.
 - **Local schema:** add columns only via `src/data/migrations.ts` (`PRAGMA user_version`), never `schema.ts`.
-  Server DDL = `server/db/migrations/NNN_*.sql`, run as **root** (latest: **028**); deploy server
+  Server DDL = `server/db/migrations/NNN_*.sql`, run as **root** (latest: **029**); deploy server
   before the app. Update `schema.sql` too.
 - **SQLite on Android:** multi-statement `execSQL` splits on `";\n"` — one statement per line.
 - **Account switch wipe** (`src/data/owner.ts`) must include every new local table.

@@ -7,6 +7,7 @@ import { asyncHandler } from '../asyncHandler';
 import { normalizePhone } from '../auth/phone';
 import { publish } from '../live/hub';
 import { touchLastSeen } from '../account/lastSeen';
+import { requestReset, resetPassword } from '../account/passwordReset';
 
 const router = Router();
 
@@ -92,6 +93,53 @@ router.post(
     const token = signToken(user.id);
     return res.json({
       token,
+      user: { id: user.id, phone: user.phone, store_name: user.store_name },
+    });
+  })
+);
+
+// POST /auth/forgot-password  { phone } → 200 { requested: true }
+// «نسيت كلمة المرور»: rings the Watcher (🔑) so the developer can send a code.
+// Always the same answer, so it never tells whether a number has an account.
+router.post(
+  '/forgot-password',
+  asyncHandler(async (req, res) => {
+    const normPhone = normalizePhone(req.body?.phone);
+    if (!normPhone) return res.status(400).json({ error: 'phone is required' });
+    await requestReset(normPhone);
+    return res.json({ requested: true });
+  })
+);
+
+// POST /auth/reset-password  { phone, code, password } → { token, user } (signed in)
+//   400 { error: 'wrong code', attempts_left } | { error: 'password must be …' }
+//   410 { error: 'code expired' | 'too many attempts' } — ask for a new code
+//   404 { error: 'no code' }   — none was issued (or no such number)
+//   403 { error: 'account suspended' } — password set, but no session
+router.post(
+  '/reset-password',
+  asyncHandler(async (req, res) => {
+    const normPhone = normalizePhone(req.body?.phone);
+    if (!normPhone) return res.status(400).json({ error: 'phone is required' });
+    const r = await resetPassword(normPhone, req.body?.code, req.body?.password);
+    if (!r.ok) {
+      switch (r.reason) {
+        case 'bad_password': return res.status(400).json({ error: 'password must be 6–128 characters' });
+        case 'wrong': return res.status(400).json({ error: 'wrong code', attempts_left: r.attempts_left });
+        case 'expired': return res.status(410).json({ error: 'code expired' });
+        case 'locked': return res.status(410).json({ error: 'too many attempts' });
+        default: return res.status(404).json({ error: 'no code' });
+      }
+    }
+    publish('admin', 'password_reset', { id: r.userId });
+    const [rows] = await pool.query(
+      'SELECT id, phone, store_name, subscription_status FROM users WHERE id = ?', [r.userId],
+    );
+    const user = (rows as Array<Record<string, string>>)[0];
+    if (user.subscription_status === 'suspended') return res.status(403).json({ error: 'account suspended' });
+    touchLastSeen(user.id);
+    return res.json({
+      token: signToken(user.id),
       user: { id: user.id, phone: user.phone, store_name: user.store_name },
     });
   })

@@ -24,7 +24,8 @@ export function openLive(onEvent: (event: string, data: Record<string, unknown>)
     source = new EventSource(`${API_BASE}/events?ticket=${encodeURIComponent(ticket)}`);
     // consent: an answer to a sync request · verified: a number confirmed its
     // code · registered: a new account.
-    for (const name of ['consent', 'verified', 'registered']) {
+    // reset_requested · password_reset: «نسيت كلمة المرور» (029).
+    for (const name of ['consent', 'verified', 'registered', 'reset_requested', 'password_reset']) {
       source.addEventListener(name, (e) => {
         let data: Record<string, unknown> = {};
         try { data = JSON.parse((e as MessageEvent).data) as Record<string, unknown>; } catch { /* keep {} */ }

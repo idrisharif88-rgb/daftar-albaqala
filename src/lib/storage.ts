@@ -52,6 +52,23 @@ export function setPosAllowed(on: boolean): void {
 // «عدة أجهزة»: the developer switched this account to several phones — each
 // entry then says who recorded it (data/deviceUser.ts). Refreshed from GET /me.
 const MULTI_DEVICE_KEY = 'daftar.multi-device';
+// Phase 48: a new account stays locked until its number is verified and the
+// developer activated it. Remembered so an offline launch stays locked too;
+// missing (every install before this) = open.
+const ACCOUNT_GATE_KEY = 'daftar.account-gate';
+export type AccountGate = 'open' | 'verify' | 'activate';
+export function getAccountGate(): AccountGate {
+  const v = localStorage.getItem(ACCOUNT_GATE_KEY);
+  return v === 'verify' || v === 'activate' ? v : 'open';
+}
+export function setAccountGate(g: AccountGate): void {
+  if (g === 'open') localStorage.removeItem(ACCOUNT_GATE_KEY); else localStorage.setItem(ACCOUNT_GATE_KEY, g);
+}
+/** What the server says → which screen. Unknown (an older server) = open. */
+export function gateOf(verified: unknown, activated: unknown): AccountGate | null {
+  if (typeof verified !== 'boolean' || typeof activated !== 'boolean') return null;
+  return !verified ? 'verify' : !activated ? 'activate' : 'open';
+}
 
 export function getMultiDevice(): boolean {
   return localStorage.getItem(MULTI_DEVICE_KEY) === '1';

@@ -1156,3 +1156,10 @@ ion-modal.danger-modal { --width: min(340px, calc(100% - 40px)); --height: auto;
 /* Print / files as plain icons; still turns solid green once files are pinned. */
 .att-btn--plain { width: 38px; height: 38px; margin: 0; font-size: 22px; border-color: transparent; background: transparent; color: var(--app-muted); }
 .att-btn--plain.att-btn--has { background: var(--ion-color-primary); color: var(--ion-color-primary-contrast); }
+
+/* Phase 48: the lock a new account sees until verified + activated */
+.account-lock { padding-top: 8px; }
+.account-lock__steps { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 700; color: var(--ion-color-medium); margin-bottom: 6px; }
+.account-lock__steps b { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--ion-color-light); font-size: 0.75rem; }
+.account-lock__steps b.on, .account-lock__steps b.ok { background: var(--ion-color-primary); color: #fff; }
+.account-lock__wait { color: #b07800; }

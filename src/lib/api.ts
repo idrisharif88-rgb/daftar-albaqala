@@ -85,6 +85,19 @@ export function login(phone: string, password: string): Promise<AuthResult> {
   });
 }
 
+/** «نسيت كلمة المرور» (029): rings the developer's Watcher. Same answer for any number. */
+export function forgotPassword(phone: string): Promise<{ requested: boolean }> {
+  return request('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ phone }) });
+}
+
+/** The code from the developer + a new password of the user's own → signed in. */
+export function resetPassword(phone: string, code: string, password: string): Promise<AuthResult> {
+  return request<AuthResult>('/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify({ phone, code, password }),
+  });
+}
+
 /** The signed-in user — used to learn the phone of a session that predates
  *  storing it (see storage.ts). */
 export interface Me {
@@ -105,6 +118,8 @@ export interface Me {
   sync_consent?: 'none' | 'pending' | 'approved' | 'rejected';
   /** The number was confirmed with the developer's code (022). Absent on an older server. */
   phone_verified?: boolean;
+  /** The developer activated the account (023). Absent on an older server. */
+  activated?: boolean;
   /** When the shop's own logo last changed (024); null = none. Absent on an older server. */
   brand_logo_at?: string | null;
   /** When the full-screen intro picture last changed (025); null = none. */

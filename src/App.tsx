@@ -20,6 +20,7 @@ import NotesPage from './features/pos/NotesPage';
 import SyncConsentPrompt from './components/SyncConsentPrompt';
 import DeviceUserPrompt from './components/DeviceUserPrompt';
 import { VerifyPhoneModal } from './components/VerifyPhone';
+import AccountLock, { ActivatedToast } from './components/AccountLock';
 import BrandIntro from './components/BrandIntro';
 import AppTour from './features/tour/AppTour';
 import ClubIntro from './features/club/ClubIntro';
@@ -197,7 +198,7 @@ const HardwareBack: React.FC = () => {
 // sent to /welcome — including on logout, so leaving the app lands on the same
 // first screen as opening it. Kept inside AuthProvider so useAuth() is available.
 const Routes: React.FC = () => {
-  const { isAuthenticated, isOwner, posAllowed, staff, isClub } = useAuth();
+  const { isAuthenticated, isOwner, posAllowed, staff, isClub, accountGate } = useAuth();
   const posAccess = isAuthenticated && POS_ENABLED && (isOwner || posAllowed);
   // A STAFF member sees only the POS tabs their permissions allow, and never
   // the ledger: every other path sends them to their first tab (or to their
@@ -217,6 +218,8 @@ const Routes: React.FC = () => {
   const pos = (path: string, page: React.ReactNode) =>
     !posAccess ? <Redirect to={isAuthenticated ? '/home' : '/welcome'} />
       : !tabs.some((t) => t.path === path) ? <Redirect to={staff ? staffHome : '/pos/today'} /> : page;
+  // Phase 48: a new account sees only the lock until verified + activated.
+  if (isAuthenticated && accountGate !== 'open') return <AccountLock />;
   return (
     // Remount the whole router when signing in or out. IonRouterOutlet keeps a
     // STACK of the pages it has shown; flipping these routes between a page and
@@ -317,6 +320,7 @@ const App: React.FC = () => (
         <SyncConsentPrompt />
         <DeviceUserPrompt />
         <VerifyPhoneModal />
+        <ActivatedToast />
         <BrandIntro />
         <ClubIntro />
         <AppTour />

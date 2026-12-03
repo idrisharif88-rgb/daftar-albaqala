@@ -11,6 +11,7 @@ import { phoneInput } from '../lib/digits';
 import { openUrl } from '../lib/notify';
 import { PRIVACY_URL, POS_ENABLED } from '../config';
 import { FLAVOR } from '../flavors';
+import ForgotPassword from '../components/ForgotPassword';
 
 type Mode = 'login' | 'register';
 
@@ -34,6 +35,7 @@ const Login: React.FC = () => {
   const staffMode = POS_ENABLED && mode === 'login' && asStaff;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [forgot, setForgot] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -183,7 +185,14 @@ const Login: React.FC = () => {
           <IonButton expand="block" type="submit" disabled={busy} className="ion-margin-top">
             {busy ? <IonSpinner name="crescent" /> : mode === 'login' ? 'دخول' : 'إنشاء الحساب'}
           </IonButton>
+          {/* Owners only: a staff member's password is reset by the shop owner. */}
+          {mode === 'login' && !staffMode && (
+            <IonButton expand="block" fill="clear" size="small" onClick={() => setForgot(true)}>
+              نسيت كلمة المرور؟
+            </IonButton>
+          )}
         </form>
+        <ForgotPassword open={forgot} phone={phone} onClose={() => setForgot(false)} />
       </IonContent>
     </IonPage>
   );
