@@ -13,7 +13,7 @@ import { createLoginThrottle } from '../auth/loginThrottle';
 
 const AUTH = (t: string) => ({ Authorization: `Bearer ${t}` });
 const EAN = (n: number) => `2${String(n).padStart(11, '0')}0`;
-const PASSWORD = 'secret123';
+const PASSWORD = 'secret-123';
 
 const aProduct = (over: Record<string, unknown> = {}) => ({
   id: randomUUID(), name: 'خبز', code: EAN(1), price: 5000,
@@ -83,8 +83,10 @@ describe('POS staff', () => {
     // An owner's number is allowed: staff sign in on their own path.
     assert.equal((await add({ ...good, phone: owner.phone, name: 'صاحب متجر آخر' })).status, 201);
     // …and a staff member may register a book of their own with the same number.
-    const reg = await request(app).post('/auth/register').send({ phone: good.phone, password: PASSWORD });
-    assert.equal(reg.status, 201);
+    const reg = await request(app).post('/auth/register').send({ phone: good.phone, password: PASSWORD, flow: 'code' });
+    assert.equal(reg.status, 202);
+    const [made] = await pool.query('SELECT 1 FROM users WHERE phone = ?', [good.phone]);
+    assert.equal((made as unknown[]).length, 1);
   });
 
   test("an owner cannot change another owner's staff", async () => {
@@ -204,7 +206,7 @@ describe('POS staff', () => {
   // ---------------------------------------------------------------- revocation
 
   test('disabling or a new password signs the member out at once', async () => {
-    for (const change of [{ disabled: true }, { password: 'another-one' }]) {
+    for (const change of [{ disabled: true }, { password: 'another-1' }]) {
       const s = await hire(tokenA, 'cashier');
       assert.equal((await request(app).get('/pos-sync/pull').set(AUTH(s.token))).status, 200);
       const patch = await request(app).patch(`/pos-staff/${s.id}`).set(AUTH(tokenA)).send(change);

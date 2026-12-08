@@ -1,6 +1,7 @@
 import { Response, NextFunction } from 'express';
 import { pool } from '../db';
-import { AuthedRequest, readBearer } from './auth';
+import { AuthedRequest, readBearer, checkOwner } from './auth';
+import { renewIfOld, signStaffToken } from '../auth/tokens';
 import { can, parsePermissions, type Permission, type StaffRole } from '../pos/permissions';
 import { touchLastSeen } from '../account/lastSeen';
 
@@ -40,6 +41,11 @@ export async function requirePosActor(req: PosRequest, res: Response, next: Next
   const { payload } = read;
 
   if (payload.typ === undefined) {
+    try {
+      if (!(await checkOwner(res, payload))) return res.status(401).json({ error: 'invalid or expired token' });
+    } catch (err) {
+      return next(err);
+    }
     req.userId = payload.sub; // the owner himself
     touchLastSeen(payload.sub); // «آخر نشاط» in the Watcher
     return next();
@@ -64,6 +70,7 @@ export async function requirePosActor(req: PosRequest, res: Response, next: Next
     if (Number(staff.pos_staff_enabled) !== 1) {
       return res.status(403).json({ error: 'staff accounts are not enabled' });
     }
+    renewIfOld(res, payload, () => signStaffToken(payload.sub, Number(staff.token_version)));
     req.userId = String(staff.owner_id);
     req.staff = {
       id: payload.sub,

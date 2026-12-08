@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { touchLastSeen } from '../account/lastSeen';
+import { ownerTokenCurrent, renewIfOld, signOwnerToken } from '../auth/tokens';
 
 // Requests that passed requireAuth carry the authenticated user's id.
 export interface AuthedRequest extends Request {
@@ -9,7 +10,7 @@ export interface AuthedRequest extends Request {
 
 /** What a verified token says. Owner tokens carry no `typ` (every token issued
  *  before staff existed looks like this); staff tokens carry `typ: 'staff'`. */
-export interface TokenPayload { sub: string; typ?: string; tv?: number }
+export interface TokenPayload { sub: string; typ?: string; tv?: number; iat?: number }
 
 /** The Bearer token's payload, or a reason it was refused. Shared by
  *  requireAuth (owners) and requirePosActor (owners + staff), so there is ONE
@@ -42,13 +43,28 @@ export function readBearer(
 // same secret: its `sub` is a staff id, and a route that read it as an owner id
 // would be one typo away from treating a cashier as a shop. Staff reach the
 // point of sale through requirePosActor, and nothing else.
-export function requireAuth(req: AuthedRequest, res: Response, next: NextFunction) {
+export async function requireAuth(req: AuthedRequest, res: Response, next: NextFunction) {
   const read = readBearer(req);
   if (!read.ok) return res.status(read.status).json({ error: read.error });
   if (read.payload.typ !== undefined) {
     return res.status(401).json({ error: 'invalid or expired token' });
   }
+  try {
+    if (!(await checkOwner(res, read.payload))) {
+      return res.status(401).json({ error: 'invalid or expired token' });
+    }
+  } catch (err) {
+    return next(err);
+  }
   req.userId = read.payload.sub;
   touchLastSeen(read.payload.sub); // «آخر نشاط» in the Watcher
   next();
+}
+
+/** An owner token: still current (token_version, ownerToken.ts)? Renewed when
+ *  older than a day. Shared with requirePosActor's owner branch. */
+export async function checkOwner(res: Response, payload: TokenPayload): Promise<boolean> {
+  if (!(await ownerTokenCurrent(payload.sub, payload.tv))) return false;
+  renewIfOld(res, payload, () => signOwnerToken(payload.sub, payload.tv ?? 0));
+  return true;
 }

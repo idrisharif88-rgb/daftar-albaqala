@@ -26,26 +26,26 @@ describe('staff login lock', () => {
 
   test('4 wrong passwords lock it — even the right one is refused — until a new password', async () => {
     const add = await request(app).post('/pos-staff').set(AUTH(ownerToken))
-      .send({ name: 'كاشير', phone, role: 'cashier', password: 'right-one' });
+      .send({ name: 'كاشير', phone, role: 'cashier', password: 'right-one-1' });
     assert.equal(add.status, 201);
     for (let i = 0; i < 3; i++) assert.equal((await login('wrong-one')).status, 401);
     assert.equal((await login('wrong-one')).status, 423);
-    assert.equal((await login('right-one')).status, 423);
+    assert.equal((await login('right-one-1')).status, 423);
     const list = await request(app).get('/pos-staff').set(AUTH(ownerToken));
     assert.equal(list.body.staff[0].locked, true);
 
     const reset = await request(app).patch(`/pos-staff/${add.body.staff.id}`).set(AUTH(ownerToken))
-      .send({ password: 'brand-new' });
+      .send({ password: 'brand-new-1' });
     assert.equal(reset.status, 200, JSON.stringify(reset.body));
     assert.equal(reset.body.staff.locked, false);
-    assert.equal((await login('brand-new')).status, 200);
+    assert.equal((await login('brand-new-1')).status, 200);
   });
 
   test('a right password resets the count', async () => {
     await request(app).post('/pos-staff').set(AUTH(ownerToken))
-      .send({ name: 'كاشير', phone, role: 'cashier', password: 'right-one' });
+      .send({ name: 'كاشير', phone, role: 'cashier', password: 'right-one-1' });
     for (let i = 0; i < 3; i++) await login('wrong-one');
-    assert.equal((await login('right-one')).status, 200);
+    assert.equal((await login('right-one-1')).status, 200);
     for (let i = 0; i < 3; i++) assert.equal((await login('wrong-one')).status, 401);
   });
 });

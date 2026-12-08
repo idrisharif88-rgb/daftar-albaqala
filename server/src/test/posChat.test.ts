@@ -24,8 +24,8 @@ describe('pos chat', () => {
   async function hire(name: string) {
     const phone = `59${String(seq++).padStart(7, '0')}`;
     const add = await request(app).post('/pos-staff').set(AUTH(ownerToken))
-      .send({ name, phone, role: 'cashier', password: 'secret123' });
-    const login = await request(app).post('/auth/staff/login').send({ phone, password: 'secret123' });
+      .send({ name, phone, role: 'cashier', password: 'secret-123' });
+    const login = await request(app).post('/auth/staff/login').send({ phone, password: 'secret-123' });
     return { id: add.body.staff.id as string, token: login.body.token as string };
   }
 

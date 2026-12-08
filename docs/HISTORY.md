@@ -1744,3 +1744,33 @@ Branch `totals-arrows` (PR #63). No migration. Every look was picked from a mock
 - Browser-tested against the local server: register → screen 1 → code → screen 2 → activate → book.
 - ⚠️ The dev proxy (`vite.config.ts`) points at the LIVE server — a browser test there creates real
   accounts. Test account `799555123` «بقالة التجربة» was created on production by mistake → delete it.
+
+## Status — BUILT (Phase 49: security pass) (2026-12-08)
+- **Why:** the owner's CS 3305 papers (sessions, passwords, XSS, headers); same pass as Fives
+  (quran-fives-react PR #67). Plan: `docs/SECURITY-PLAN.md`. Owner: «do all, idle timeout 30 days»;
+  sign-up → option **B** (verify-first).
+- **1 🔑 Passwords:** one rule (`server/src/auth/password.ts`, app `src/lib/password.ts`, Watcher
+  inline): 8+ chars, a digit and a symbol (`\p{Nd}`, `[^\p{L}\p{N}]` — Arabic counts). Used by
+  register, reset, Watcher set, staff set. **Login never checks it** → old passwords work.
+- **2 🛡️ Sign-up hides taken numbers:** `POST /auth/register` (needs `flow:'code'`) → always
+  `202 {pending:true}`, bcrypt on both paths; only a NEW number gets an account (+ Watcher ring).
+  App shows `SignupCode` → the developer sends the verify code by WhatsApp (as before, from the
+  Watcher) → `POST /auth/register/confirm {phone,password,code}` → token (verified, still waits
+  for activation). Every confirm failure = the same `400 wrong code`; password checked first, so a
+  stranger can't burn the owner's 5 tries. Old apps (no `flow`) → `426 «حدّث التطبيق…»` for any
+  number. Leaving the code screen: log in → AccountLock asks the code as before.
+  - Known edge: a stranger who registers someone's number first squats it (no code reaches him);
+    the real owner's confirm then fails → the developer fixes it in the Watcher (password / delete).
+- **3 ⚡ Revocable tokens:** migration **030** `users.token_version`; owner tokens carry `tv`
+  (`server/src/auth/tokens.ts`), checked in `requireAuth` + `requirePosActor` (one indexed SELECT).
+  No `tv` (pre-030) = 0 → nobody signed out by the deploy. Bumped on reset-by-code and Watcher set.
+  App: owner `/me` 401 → logout (the local book stays). A deleted account's token now gets 401 (was 404).
+- **4 ⏳ Sliding 30 days:** token older than 1 day → fresh one in `X-Renewed-Token` (owners + staff);
+  `api.ts` stores it if the session didn't change mid-request. Used daily → never expires.
+- **5 🖥️ Headers:** `middleware/securityHeaders.ts` — HSTS, nosniff, X-Frame DENY, no-referrer,
+  CSP `default-src 'none'` (HTML pages: + inline style); `x-powered-by` off.
+- **6 🔍 Checked, no change:** token in localStorage (fine in the APK; note if ever a website);
+  barcode SVG = JsBarcode via DOM, EAN-13 digits; SQL table/column names from fixed maps.
+- Tests: `server/src/test/security.test.ts` (13) + old tests moved to the new password rule.
+- Deploy: migration 030 (root) → `git pull` + `pm2 restart daftar-api` → Watcher → APK.
+  ⚠️ Until the new APK ships, the Play app can't create accounts (426 → «حدّث التطبيق»).

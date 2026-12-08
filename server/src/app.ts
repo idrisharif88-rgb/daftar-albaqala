@@ -20,10 +20,16 @@ import { issueTicket } from './live/hub';
 import { requireSubscription, requireNotSuspended, appOf } from './middleware/requireSubscription';
 import { asyncHandler } from './asyncHandler';
 import { pool } from './db';
+import { securityHeaders } from './middleware/securityHeaders';
 
 // The configured Express app, with NO app.listen() — so tests can drive it
 // in-process (via supertest) and the real server (index.ts) can bind a port.
 const app = express();
+
+// No «X-Powered-By: Express» (tells an attacker which bugs to try), and the
+// security headers on every answer (middleware/securityHeaders.ts).
+app.disable('x-powered-by');
+app.use(securityHeaders);
 
 // Parse JSON request bodies.
 //

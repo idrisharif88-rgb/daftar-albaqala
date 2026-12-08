@@ -502,7 +502,7 @@ const Accounts: React.FC = () => {
     presentAlert({
       header: 'كلمة مرور جديدة',
       cssClass: 'confirm-input',
-      message: `كلمة مرور جديدة لـ«${who}» (6 أحرف على الأقل).`,
+      message: `كلمة مرور جديدة لـ«${who}» (8 أحرف على الأقل، فيها رقم ورمز مثل - أو @). يخرج من كل أجهزته.`,
       inputs: [{
         name: 'password', type: 'text', placeholder: 'اكتب كلمة المرور هنا',
         attributes: { autocomplete: 'off', autocapitalize: 'off', spellcheck: false, maxlength: 128 },
@@ -513,8 +513,9 @@ const Accounts: React.FC = () => {
           text: 'حفظ',
           handler: (data: { password?: string }) => {
             const pw = String(data?.password ?? '').trim();
-            if (pw.length < 6) {
-              presentToast({ message: 'كلمة المرور قصيرة — ستة أحرف على الأقل', duration: 2500, color: 'warning' });
+            // Same rule as the server (server/src/auth/password.ts).
+            if ([...pw].length < 8 || !/\p{Nd}/u.test(pw) || !/[^\p{L}\p{N}]/u.test(pw)) {
+              presentToast({ message: 'كلمة المرور: 8 أحرف على الأقل، فيها رقم ورمز', duration: 2500, color: 'warning' });
               return false; // keep the dialog open
             }
             setTimeout(() => {

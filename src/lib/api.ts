@@ -1,5 +1,5 @@
 import { API_BASE } from '../config';
-import { getToken } from './storage';
+import { getToken, setToken } from './storage';
 import { FLAVOR } from '../flavors';
 
 // Thin fetch wrapper around the backend. Attaches the JWT (when present) and
@@ -52,6 +52,12 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     throw new ApiError(0, 'تعذّر الاتصال بالخادم', null);
   }
 
+  // Sliding login (server/src/auth/tokens.ts): a token older than a day comes
+  // back renewed. Kept only if the session is still the one that asked — not
+  // after a logout or a switch to another account mid-request.
+  const renewed = res.headers.get('X-Renewed-Token');
+  if (renewed && token && getToken() === token) setToken(renewed);
+
   const body: Json | null = await res.json().catch(() => null);
   if (!res.ok) {
     const msg = (body && typeof body.error === 'string' && body.error) || `خطأ ${res.status}`;
@@ -67,14 +73,24 @@ export interface AuthResult {
   user: { id: string; phone: string; store_name: string | null };
 }
 
+/** Sign-up, step 1. The server answers the same for a new number and a taken
+ *  one (no token yet); the developer then sends the code by WhatsApp. */
 export function register(
   phone: string,
   password: string,
   storeName: string
-): Promise<AuthResult> {
-  return request<AuthResult>('/auth/register', {
+): Promise<{ pending: boolean }> {
+  return request('/auth/register', {
     method: 'POST',
-    body: JSON.stringify({ phone, password, store_name: storeName }),
+    body: JSON.stringify({ phone, password, store_name: storeName, flow: 'code' }),
+  });
+}
+
+/** Sign-up, step 2: the code + the same password → signed in. Any failure = 400 'wrong code'. */
+export function confirmRegister(phone: string, password: string, code: string): Promise<AuthResult> {
+  return request<AuthResult>('/auth/register/confirm', {
+    method: 'POST',
+    body: JSON.stringify({ phone, password, code }),
   });
 }
 

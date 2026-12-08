@@ -12,6 +12,8 @@ import { openUrl } from '../lib/notify';
 import { PRIVACY_URL, POS_ENABLED } from '../config';
 import { FLAVOR } from '../flavors';
 import ForgotPassword from '../components/ForgotPassword';
+import SignupCode from '../components/SignupCode';
+import { validPassword, PASSWORD_HINT } from '../lib/password';
 
 type Mode = 'login' | 'register';
 
@@ -36,6 +38,8 @@ const Login: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [forgot, setForgot] = useState(false);
+  // Sign-up sent: now the code from WhatsApp (components/SignupCode.tsx).
+  const [codeStep, setCodeStep] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,6 +50,10 @@ const Login: React.FC = () => {
     }
     if (mode === 'register' && !storeName.trim()) {
       setError('أدخل اسم المتجر');
+      return;
+    }
+    if (mode === 'register' && !validPassword(password)) {
+      setError(`كلمة المرور: ${PASSWORD_HINT}`);
       return;
     }
     if (mode === 'register' && !agreed) {
@@ -60,6 +68,7 @@ const Login: React.FC = () => {
         await login(phone.trim(), password);
       } else {
         await register(phone.trim(), password, storeName.trim());
+        setCodeStep(true);
       }
       // Success: AuthProvider flips isAuthenticated; App.tsx routes onward.
     } catch (err) {
@@ -100,7 +109,7 @@ const Login: React.FC = () => {
         </div>
         <IonSegment
           value={mode}
-          onIonChange={(e) => { setMode(e.detail.value as Mode); setError(null); }}
+          onIonChange={(e) => { setMode(e.detail.value as Mode); setError(null); setCodeStep(false); }}
         >
           <IonSegmentButton value="login">
             <IonLabel>تسجيل الدخول</IonLabel>
@@ -110,6 +119,9 @@ const Login: React.FC = () => {
           </IonSegmentButton>
         </IonSegment>
 
+        {codeStep ? (
+          <SignupCode phone={phone.trim()} password={password} onBack={() => setCodeStep(false)} />
+        ) : (
         <form onSubmit={submit}>
           {mode === 'register' && (
             <IonItem>
@@ -143,6 +155,7 @@ const Login: React.FC = () => {
                   wrong one at registration locks the owner out of his own book. */}
               <IonInputPasswordToggle slot="end" />
             </IonInput>
+            {mode === 'register' && <IonNote slot="helper">{PASSWORD_HINT}</IonNote>}
           </IonItem>
 
           {POS_ENABLED && mode === 'login' && (
@@ -192,6 +205,7 @@ const Login: React.FC = () => {
             </IonButton>
           )}
         </form>
+        )}
         <ForgotPassword open={forgot} phone={phone} onClose={() => setForgot(false)} />
       </IonContent>
     </IonPage>

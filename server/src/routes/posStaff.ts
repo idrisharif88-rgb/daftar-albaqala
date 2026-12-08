@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { validPassword, PASSWORD_ERROR } from '../auth/password';
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'crypto';
 import { pool } from '../db';
@@ -37,8 +38,6 @@ const router = Router();
 type Row = Record<string, unknown>;
 
 const NAME_MAX = 100;
-const PASSWORD_MIN = 6;
-const PASSWORD_MAX = 128; // bcrypt reads only the first 72 bytes; a cap also bounds the hashing work
 const BCRYPT_COST = 10;
 const COLS = 'id, name, phone, role, permissions, disabled_at, locked_at, created_at';
 
@@ -52,7 +51,7 @@ const toPublic = (r: Row) => ({
 });
 
 function checkPassword(v: unknown): string | null {
-  return typeof v === 'string' && v.length >= PASSWORD_MIN && v.length <= PASSWORD_MAX ? v : null;
+  return validPassword(v) ? v : null;
 }
 function checkName(v: unknown): string | null {
   const name = typeof v === 'string' ? v.trim() : '';
@@ -101,7 +100,7 @@ router.post(
     if (!name) return res.status(400).json({ error: 'name is required (max 100 characters)' });
     if (!isValidPhone(phone)) return res.status(400).json({ error: 'phone must be 6–20 digits' });
     if (!isStaffRole(role)) return res.status(400).json({ error: 'role must be admin, cashier or adder' });
-    if (!password) return res.status(400).json({ error: 'password must be 6–128 characters' });
+    if (!password) return res.status(400).json({ error: PASSWORD_ERROR });
     const permissions = req.body?.permissions === undefined
       ? [...ROLE_PRESETS[role]]
       : checkPermissionList(req.body.permissions);
@@ -181,7 +180,7 @@ router.patch(
     }
     if (body.password !== undefined) {
       const password = checkPassword(body.password);
-      if (!password) return res.status(400).json({ error: 'password must be 6–128 characters' });
+      if (!password) return res.status(400).json({ error: PASSWORD_ERROR });
       sets.push('password_hash = ?'); args.push(await bcrypt.hash(password, BCRYPT_COST)); signOut = true;
       sets.push('failed_logins = 0', 'locked_at = NULL'); // a new password unlocks
     }

@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
 import { pool } from '../db';
 import { asyncHandler } from '../asyncHandler';
 import { normalizePhone } from '../auth/phone';
+import { signStaffToken } from '../auth/tokens';
 import { createLoginThrottle } from '../auth/loginThrottle';
 import { requirePosActor, PosRequest } from '../middleware/posActor';
 import { parsePermissions } from '../pos/permissions';
@@ -27,11 +27,6 @@ const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 10);
 
 type Row = Record<string, unknown>;
 
-export function signStaffToken(staffId: string, tokenVersion: number): string {
-  const secret = process.env.JWT_SECRET;
-  if (!secret) throw new Error('JWT_SECRET is not set');
-  return jwt.sign({ sub: staffId, typ: 'staff', tv: tokenVersion }, secret, { expiresIn: '30d' });
-}
 
 router.post(
   '/login',
