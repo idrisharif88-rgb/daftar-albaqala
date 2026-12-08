@@ -136,6 +136,6 @@ describe('DELETE /account', () => {
   test('the token is inert afterwards — it names a user who is gone', async () => {
     await request(app).delete('/account').set(AUTH(tokenA));
     const me = await request(app).get('/me').set(AUTH(tokenA));
-    assert.equal(me.status, 404);
+    assert.equal(me.status, 401); // token_version check: no such user → refused
   });
 });

@@ -150,6 +150,7 @@ before changing a feature.** After each phase: full write-up → HISTORY.md, one
 - 46: verification code sent with no space (RTL swapped the halves → «wrong code»); Watcher 🟢 WhatsApp icon per account, pre-fills activation steps for unverified users.
 - 47: «نسيت كلمة المرور» — login link → Watcher 🔑 → reset code by WhatsApp → user picks the new password. Migration **029**.
 - 48: new accounts locked (`AccountLock`) until number verified + activated (replaces 2026-11-20's «book works before verification»).
+- 49: security pass — password rule (8+, digit, symbol), sign-up hides taken numbers (202 + code → `/auth/register/confirm`), `token_version` (migration **030**), sliding 30-day tokens (`X-Renewed-Token`), security headers.
 
 ## ⚠️ Rules that still bite (details in HISTORY.md)
 - **Never re-add** `SEND_SMS` (except the `direct` build type, never shipped to Play),
@@ -157,7 +158,7 @@ before changing a feature.** After each phase: full write-up → HISTORY.md, one
   Check the **merged** manifest (rebuild first — stale merged manifests lie).
 - **Hand-written SQL on `customers`** MUST set `updated_at=UTC_TIMESTAMP()` or phones discard it.
 - **Local schema:** add columns only via `src/data/migrations.ts` (`PRAGMA user_version`), never `schema.ts`.
-  Server DDL = `server/db/migrations/NNN_*.sql`, run as **root** (latest: **029**); deploy server
+  Server DDL = `server/db/migrations/NNN_*.sql`, run as **root** (latest: **030**); deploy server
   before the app. Update `schema.sql` too.
 - **SQLite on Android:** multi-statement `execSQL` splits on `";\n"` — one statement per line.
 - **Account switch wipe** (`src/data/owner.ts`) must include every new local table.
@@ -175,6 +176,9 @@ before changing a feature.** After each phase: full write-up → HISTORY.md, one
 - **`npm run dev` has no Google client ID** → Drive is always hidden in the browser dev loop.
 - Frontend unit tests: `npx vitest run src/lib` (and `src/`); server: `cd server && npm test`.
 - When two owner instructions conflict → **ask**, don't pick the later one.
+- **New passwords** go through `validPassword` (server `src/auth/password.ts`, app `src/lib/password.ts`); never in login.
+- **Owner tokens** are signed only via `server/src/auth/tokens.ts` (carries `tv`); a new way to change a password must bump `token_version`.
+- `/auth/register` must answer the same for a new and a taken number — no 409, no token.
 
 ## Open / not done
 - **Play blockers:** paid activation outside Play (no price wording in-app); Data Safety answers;

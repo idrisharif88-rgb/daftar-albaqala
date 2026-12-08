@@ -55,9 +55,10 @@ describe('phone verification', () => {
   });
 
   test('a new registration is unverified; /me says so', async () => {
-    const reg = await request(app).post('/auth/register').send({ phone: '799123456', password: 'secret12' });
-    assert.equal(reg.status, 201);
-    const res = await request(app).get('/me').set(AUTH(reg.body.token));
+    const reg = await request(app).post('/auth/register').send({ phone: '799123456', password: 'secret-12', flow: 'code' });
+    assert.equal(reg.status, 202);
+    const login = await request(app).post('/auth/login').send({ phone: '799123456', password: 'secret-12' });
+    const res = await request(app).get('/me').set(AUTH(login.body.token));
     assert.equal(res.body.user.phone_verified, false);
     assert.equal(res.body.user.subscription_status, 'none');
   });
@@ -148,8 +149,9 @@ describe('phone verification', () => {
   });
 
   test('a new registration is not activated', async () => {
-    const reg = await request(app).post('/auth/register').send({ phone: '799123457', password: 'secret12' });
-    const res = await request(app).get('/me').set(AUTH(reg.body.token));
+    await request(app).post('/auth/register').send({ phone: '799123457', password: 'secret-12', flow: 'code' });
+    const login = await request(app).post('/auth/login').send({ phone: '799123457', password: 'secret-12' });
+    const res = await request(app).get('/me').set(AUTH(login.body.token));
     assert.equal(res.body.user.activated, false);
   });
 

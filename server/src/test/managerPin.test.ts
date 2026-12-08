@@ -31,8 +31,8 @@ describe('manager pin', () => {
     assert.equal((await request(app).get('/pos-staff').set(AUTH(ownerToken))).body.manager_pin_set, true);
 
     await request(app).post('/pos-staff').set(AUTH(ownerToken))
-      .send({ name: 'كاشير', phone: '581234567', role: 'cashier', password: 'secret123' });
-    const login = await request(app).post('/auth/staff/login').send({ phone: '581234567', password: 'secret123' });
+      .send({ name: 'كاشير', phone: '581234567', role: 'cashier', password: 'secret-123' });
+    const login = await request(app).post('/auth/staff/login').send({ phone: '581234567', password: 'secret-123' });
     const stored = String(login.body.manager_pin);
     assert.ok(!stored.includes('583920'));
     const [, salt, digest] = stored.split(':');

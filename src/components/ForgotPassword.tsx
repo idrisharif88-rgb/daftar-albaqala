@@ -7,6 +7,7 @@ import { keyOutline } from 'ionicons/icons';
 import { useAuth } from '../lib/auth';
 import { ApiError, forgotPassword } from '../lib/api';
 import { phoneInput, toLatinDigits } from '../lib/digits';
+import { validPassword, PASSWORD_HINT } from '../lib/password';
 
 // «نسيت كلمة المرور» (Phase 47, migration 029). Two steps:
 //   1. the phone → «اطلب الرمز»: the developer's Watcher shows 🔑 at once, and
@@ -19,7 +20,7 @@ function arabicError(err: unknown): string {
   const body = (err.body ?? {}) as { attempts_left?: number };
   switch (err.status) {
     case 400:
-      if (err.message.startsWith('password')) return 'كلمة المرور قصيرة — ستة أحرف على الأقل.';
+      if (err.message.startsWith('password')) return `كلمة المرور: ${PASSWORD_HINT}`;
       return typeof body.attempts_left === 'number'
         ? `الرمز غير صحيح. المحاولات المتبقية: ${body.attempts_left}`
         : 'الرمز غير صحيح.';
@@ -67,7 +68,7 @@ const ForgotPassword: React.FC<Props> = ({ open, phone: startPhone, onClose }) =
 
   const save = async () => {
     if (code.length !== 6) { setError('أدخل الرمز المكوّن من 6 أرقام'); return; }
-    if (password.length < 6) { setError('كلمة المرور قصيرة — ستة أحرف على الأقل.'); return; }
+    if (!validPassword(password)) { setError(`كلمة المرور: ${PASSWORD_HINT}`); return; }
     if (password !== again) { setError('كلمتا المرور غير متطابقتين.'); return; }
     setBusy(true); setError(null);
     try {
@@ -125,6 +126,7 @@ const ForgotPassword: React.FC<Props> = ({ open, phone: startPhone, onClose }) =
                 <IonInput type="password" value={password} onIonInput={(e) => setPassword(e.detail.value ?? '')}>
                   <IonInputPasswordToggle slot="end" />
                 </IonInput>
+                <IonNote slot="helper">{PASSWORD_HINT}</IonNote>
               </IonItem>
               <IonItem>
                 <IonLabel position="stacked">أعد كتابتها</IonLabel>

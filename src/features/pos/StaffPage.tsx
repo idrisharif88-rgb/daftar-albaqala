@@ -21,6 +21,7 @@ import { createOutline, shareSocialOutline } from 'ionicons/icons';
 import { toLatinDigits } from '../../lib/digits';
 import { PIN_LENGTH } from './managerPin';
 import { phoneInput } from '../../lib/digits';
+import { validPassword, PASSWORD_HINT } from '../../lib/password';
 
 // «الموظفون» — the shop's staff. Shown to the owner once the developer has
 // switched staff accounts on for his shop, and to a member holding
@@ -40,7 +41,7 @@ function arabicError(err: unknown): string {
   const m = err.message;
   if (m.includes('phone already in use')) return 'هذا الرقم مستخدم لحساب آخر.';
   if (m.includes('phone must be')) return 'رقم الهاتف غير صحيح.';
-  if (m.includes('password must be')) return 'كلمة المرور من 6 أحرف على الأقل.';
+  if (m.includes('password must be')) return `كلمة المرور: ${PASSWORD_HINT}`;
   if (m.includes('name is required')) return 'الاسم مطلوب.';
   if (m.includes('cannot grant')) return 'لا يمكنك منح صلاحية لا تملكها.';
   if (m.includes('cannot change your own')) return 'لا يمكنك تعديل حسابك بنفسك.';
@@ -186,8 +187,7 @@ const StaffPage: React.FC = () => {
     setError(null);
     if (!name.trim()) { setError('الاسم مطلوب.'); return; }
     if (!editing && !phone.trim()) { setError('رقم الهاتف مطلوب.'); return; }
-    if (!editing && password.length < 6) { setError('كلمة المرور من 6 أحرف على الأقل.'); return; }
-    if (editing && password && password.length < 6) { setError('كلمة المرور من 6 أحرف على الأقل.'); return; }
+    if ((!editing || password) && !validPassword(password)) { setError(`كلمة المرور: ${PASSWORD_HINT}`); return; }
     const permissions = PERMISSIONS.filter((p) => perms.has(p));
     // The same person already in the book (customer, partner, shop owner):
     // warn, and let the owner decide. Only on a new member — the phone of an
@@ -323,6 +323,7 @@ const StaffPage: React.FC = () => {
               <IonInput type="password" value={password} maxlength={128} onIonInput={(e) => setPassword(e.detail.value ?? '')}>
                 <IonInputPasswordToggle slot="end" />
               </IonInput>
+              <IonNote slot="helper">{PASSWORD_HINT}</IonNote>
             </IonItem>
             <IonItem>
               <IonSelect

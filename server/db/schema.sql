@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS users (
   reset_code_hash          CHAR(64)        NULL,                     -- تجزئة رمز الاستعادة، لا الرمز نفسه (029)
   reset_code_expires_at    DATETIME        NULL,
   reset_attempts           TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  token_version            INT UNSIGNED     NOT NULL DEFAULT 0,   -- 030: bumped on a password reset → old logins die
 
   created_at               DATETIME        NOT NULL,
   updated_at               DATETIME        NOT NULL,

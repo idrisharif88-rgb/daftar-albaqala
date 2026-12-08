@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { pool } from '../db';
 import { publish } from '../live/hub';
+import { validPassword } from '../auth/password';
 import { CODE_TTL_MS, MAX_ATTEMPTS, generateCode, hashCode, sameHash } from './phoneVerification';
 
 // «نسيت كلمة المرور» (029). The user asks from the login screen; the Watcher
@@ -13,8 +14,6 @@ import { CODE_TTL_MS, MAX_ATTEMPTS, generateCode, hashCode, sameHash } from './p
 // knows the number gets 5 guesses in a million. The hash is salted with
 // "reset:" so a verification code can never be replayed as a reset code.
 
-export const PASSWORD_MIN = 6;
-export const PASSWORD_MAX = 128;
 /** A second request within this window does not ring the Watcher again. */
 const REQUEST_QUIET_MS = 2 * 60_000;
 
@@ -54,8 +53,8 @@ export type ResetResult =
 
 /** Check the typed code and, when right, set the new password. Spends one attempt when wrong. */
 export async function resetPassword(phone: string, typed: unknown, password: unknown, now = new Date()): Promise<ResetResult> {
-  const pw = typeof password === 'string' ? password : '';
-  if (pw.length < PASSWORD_MIN || pw.length > PASSWORD_MAX) return { ok: false, reason: 'bad_password' };
+  if (!validPassword(password)) return { ok: false, reason: 'bad_password' };
+  const pw = password;
 
   const [rows] = await pool.query(
     'SELECT id, reset_code_hash, reset_code_expires_at, reset_attempts FROM users WHERE phone = ?',
@@ -74,7 +73,8 @@ export async function resetPassword(phone: string, typed: unknown, password: unk
     const hash = await bcrypt.hash(pw, 10);
     await pool.query(
       `UPDATE users SET password_hash = ?, reset_code_hash = NULL, reset_code_expires_at = NULL,
-              reset_attempts = 0, reset_requested_at = NULL, updated_at = UTC_TIMESTAMP()
+              reset_attempts = 0, reset_requested_at = NULL, token_version = token_version + 1,
+              updated_at = UTC_TIMESTAMP()
         WHERE id = ?`,
       [hash, u.id],
     );

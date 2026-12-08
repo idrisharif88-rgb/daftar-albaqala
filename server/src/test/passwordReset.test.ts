@@ -72,7 +72,7 @@ describe('password reset', () => {
     assert.ok(ok.body.token);
     assert.equal((await login('new-pass-1')).status, 200);
     assert.equal((await login('old-pass')).status, 401);
-    assert.equal((await reset(body.code, 'other-pass')).status, 404); // spent
+    assert.equal((await reset(body.code, 'other-pass-1')).status, 404); // spent
 
     const list = await request(app).get('/admin/users').set(AUTH(await adminToken()));
     assert.equal(list.body.users.find((u: { id: string }) => u.id === user).reset_requested, false);
@@ -104,7 +104,7 @@ describe('password reset', () => {
 
   test('no code issued, or an unknown number → 404', async () => {
     assert.equal((await reset('123456')).status, 404);
-    const r = await request(app).post('/auth/reset-password').send({ phone: '799999999', code: '123456', password: 'whatever1' });
+    const r = await request(app).post('/auth/reset-password').send({ phone: '799999999', code: '123456', password: 'whatever-1' });
     assert.equal(r.status, 404);
   });
 

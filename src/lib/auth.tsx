@@ -83,7 +83,10 @@ interface AuthState {
   /** «نسيت كلمة المرور»: the code + a new password; signs in like login. */
   resetPassword: (phone: string, code: string, password: string) => Promise<void>;
   staffLogin: (phone: string, password: string) => Promise<void>;
+  /** Sign-up step 1: no session yet — the code comes by WhatsApp. */
   register: (phone: string, password: string, storeName: string) => Promise<void>;
+  /** Sign-up step 2: the code + the same password → signed in. */
+  confirmRegister: (phone: string, password: string, code: string) => Promise<void>;
   logout: () => void;
 }
 
@@ -179,16 +182,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const register = useCallback(
     async (phone: string, password: string, storeName: string) => {
-      const res = await api.register(phone, password, storeName);
-      rememberGate('verify'); // Phase 48: a new account opens locked
-      setToken(res.token);
-      rememberPhone(res.user.phone);
-      setUser(res.user);
-      await ensureLocalOwner(res.user.id);
-      setAuthed(true);
+      await api.register(phone, password, storeName);
     },
     []
   );
+
+  // The number is confirmed by the code; the account still waits for the
+  // developer's activation (signedIn reads the gate from /me).
+  const confirmRegister = useCallback(async (phone: string, password: string, code: string) => {
+    const res = await api.confirmRegister(phone, password, code);
+    rememberGate('activate'); // if /me can't answer: stay locked, never open
+    await signedIn(res);
+  }, []);
 
   const logout = useCallback(() => {
     void forgetDriveBackup(); // the next person here must not back up into this one's Drive
@@ -262,7 +267,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       rememberGate(gateOf(res.user.phone_verified, res.user.activated));
       void syncBrandLogo(res.user.brand_logo_at, 'logo');
       void syncBrandLogo(res.user.brand_intro_at, 'intro');
-    } catch { /* offline: the last answer stands */ }
+    } catch (err) {
+      // 401 = the password was reset (token_version) or the account is gone:
+      // this login is dead — back to the login screen. The local book stays,
+      // so signing in again as the same account loses nothing unsynced.
+      if (err instanceof api.ApiError && err.status === 401) logout();
+      /* offline: the last answer stands */
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [logout]);
 
@@ -320,7 +331,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         accountGate: authed && !staff ? gate : 'open',
         justActivated: authed && !staff && justActivated,
         verifyPhone, answerSyncConsent, refreshAccess,
-        login, resetPassword, staffLogin, register, logout,
+        login, resetPassword, staffLogin, register, confirmRegister, logout,
       }}
     >
       {children}

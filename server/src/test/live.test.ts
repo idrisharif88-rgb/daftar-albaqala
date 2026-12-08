@@ -97,8 +97,8 @@ describe('live events', () => {
   test('a chat message reaches the staff member at once, and the reply reaches the owner', async () => {
     await pool.query('UPDATE users SET pos_enabled = 1, pos_staff_enabled = 1 WHERE id = ?', [user]);
     const add = await request(app).post('/pos-staff').set(AUTH(token))
-      .send({ name: 'علي', phone: '591112223', role: 'cashier', password: 'secret123' });
-    const login = await request(app).post('/auth/staff/login').send({ phone: '591112223', password: 'secret123' });
+      .send({ name: 'علي', phone: '591112223', role: 'cashier', password: 'secret-123' });
+    const login = await request(app).post('/auth/staff/login').send({ phone: '591112223', password: 'secret-123' });
     const staffTicket = (await request(app).post('/events/staff-ticket').set(AUTH(login.body.token))).body.ticket as string;
     const ownerTicket = (await request(app).post('/events/ticket').set(AUTH(token))).body.ticket as string;
     const toStaff = firstEvent(base, staffTicket, 'chat');

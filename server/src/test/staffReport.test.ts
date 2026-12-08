@@ -18,7 +18,7 @@ const codeAt = (offset = 0) => totpAt(base32Decode(TOTP_SECRET), currentStep() +
 // The seller is stamped by the server from the token; only the owner reads it.
 
 const AUTH = (t: string) => ({ Authorization: `Bearer ${t}` });
-const PASSWORD = 'secret123';
+const PASSWORD = 'secret-123';
 
 describe('staff report', () => {
   let owner: string; let ownerToken: string; let seq = 0;
