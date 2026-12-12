@@ -201,4 +201,36 @@ describe('security pass', () => {
     assert.equal(page.status, 200);
     assert.match(page.headers['content-security-policy'], /style-src 'unsafe-inline'/);
   });
+
+  // ------------------------------------------------------------ owner login (2026-12-12)
+
+  test('owner login: 10 wrong passwords lock the phone (429), even the right password', async () => {
+    const id = await seedUser();
+    const phone = await phoneOf(id);
+    await pool.query('UPDATE users SET password_hash = ? WHERE id = ?', [await bcrypt.hash(GOOD, 4), id]);
+    for (let i = 0; i < 10; i++) {
+      assert.equal((await request(app).post('/auth/login').send({ phone, password: 'wrong-123' })).status, 401);
+    }
+    assert.equal((await request(app).post('/auth/login').send({ phone, password: GOOD })).status, 429);
+  });
+
+  test('owner login: a success clears the count', async () => {
+    const id = await seedUser();
+    const phone = await phoneOf(id);
+    await pool.query('UPDATE users SET password_hash = ? WHERE id = ?', [await bcrypt.hash(GOOD, 4), id]);
+    for (let i = 0; i < 9; i++) await request(app).post('/auth/login').send({ phone, password: 'wrong-123' });
+    assert.equal((await request(app).post('/auth/login').send({ phone, password: GOOD })).status, 200);
+    for (let i = 0; i < 9; i++) await request(app).post('/auth/login').send({ phone, password: 'wrong-123' });
+    assert.equal((await request(app).post('/auth/login').send({ phone, password: GOOD })).status, 200);
+  });
+
+  test('owner login: an unknown phone is throttled the same and still pays the bcrypt time', async () => {
+    const phone = '799555000';
+    const t0 = Date.now();
+    assert.equal((await request(app).post('/auth/login').send({ phone, password: 'wrong-123' })).status, 401);
+    // DUMMY_HASH is cost 10 (tens of ms); without it the answer came back in ~1 ms
+    assert.ok(Date.now() - t0 >= 20, `answered in ${Date.now() - t0} ms`);
+    for (let i = 0; i < 9; i++) await request(app).post('/auth/login').send({ phone, password: 'wrong-123' });
+    assert.equal((await request(app).post('/auth/login').send({ phone, password: 'wrong-123' })).status, 429);
+  });
 });

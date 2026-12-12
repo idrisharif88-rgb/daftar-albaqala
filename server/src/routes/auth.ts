@@ -10,8 +10,13 @@ import { requestReset, resetPassword } from '../account/passwordReset';
 import { verifyCode } from '../account/phoneVerification';
 import { validPassword, PASSWORD_ERROR } from '../auth/password';
 import { issueOwnerToken } from '../auth/tokens';
+import { createLoginThrottle } from '../auth/loginThrottle';
 
 const router = Router();
+
+// Owner login guesses, per phone (auth/loginThrottle.ts): 10 wrong in 15 min →
+// 429 until the window passes. Staff and admin logins already had theirs.
+export const ownerLoginThrottle = createLoginThrottle();
 
 // Compared against when the phone is unknown, so an unknown number costs the
 // same bcrypt time as a known one — the response time must not tell them apart.
@@ -118,17 +123,25 @@ router.post(
       return res.status(400).json({ error: 'phone and password are required' });
     }
 
+    if (ownerLoginThrottle.blocked(normPhone)) {
+      return res.status(429).json({ error: 'too many attempts, try again later' });
+    }
+
     const [rows] = await pool.query(
       'SELECT id, phone, password_hash, store_name, subscription_status FROM users WHERE phone = ?',
       [normPhone]
     );
     const user = (rows as Array<Record<string, string>>)[0];
 
-    // Same generic message whether the phone or the password is wrong.
-    const ok = user && (await bcrypt.compare(String(password), user.password_hash));
-    if (!ok) {
+    // Same generic message whether the phone or the password is wrong — and the
+    // same bcrypt time: an unknown phone is compared against DUMMY_HASH, so the
+    // response time does not reveal which numbers have an account.
+    const passOk = await bcrypt.compare(String(password), user?.password_hash ?? DUMMY_HASH);
+    if (!user || !passOk) {
+      ownerLoginThrottle.fail(normPhone);
       return res.status(401).json({ error: 'invalid phone or password' });
     }
+    ownerLoginThrottle.succeed(normPhone);
 
     // Suspended by the owner (Watcher app): no new session. Checked only AFTER
     // the password, so this answer never tells a stranger the number exists.

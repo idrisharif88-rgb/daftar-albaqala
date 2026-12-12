@@ -1772,5 +1772,8 @@ Branch `totals-arrows` (PR #63). No migration. Every look was picked from a mock
 - **6 🔍 Checked, no change:** token in localStorage (fine in the APK; note if ever a website);
   barcode SVG = JsBarcode via DOM, EAN-13 digits; SQL table/column names from fixed maps.
 - Tests: `server/src/test/security.test.ts` (13) + old tests moved to the new password rule.
+- **7 🔒 Owner login (2026-12-12):** `/auth/login` had no guess limit and skipped bcrypt for an
+  unknown phone (~1 ms vs ~70 ms → which numbers exist). Now `ownerLoginThrottle` (10 wrong per phone
+  / 15 min → 429; the app already shows it) and `DUMMY_HASH`, like staff login. +3 tests. Server only.
 - Deploy: migration 030 (root) → `git pull` + `pm2 restart daftar-api` → Watcher → APK.
   ⚠️ Until the new APK ships, the Play app can't create accounts (426 → «حدّث التطبيق»).
