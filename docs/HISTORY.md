@@ -1777,3 +1777,15 @@ Branch `totals-arrows` (PR #63). No migration. Every look was picked from a mock
   / 15 min → 429; the app already shows it) and `DUMMY_HASH`, like staff login. +3 tests. Server only.
 - Deploy: migration 030 (root) → `git pull` + `pm2 restart daftar-api` → Watcher → APK.
   ⚠️ Until the new APK ships, the Play app can't create accounts (426 → «حدّث التطبيق»).
+
+## Error log (2026-12-12)
+- **App** (`src/lib/errorLog.ts`, started in `main.tsx`): crashes, unhandled promises and sync failures
+  (`src/data/sync.ts`) queued in `daftar.error-queue-v1` (50 max, same error within a minute counted once),
+  posted to `POST /errors` with a random install id (`daftar.install-id-v1`), app version (`__APP_VERSION__`
+  from build.gradle), device from the WebView user agent, flavor. Offline failures are not logged.
+- **Server** (`routes/errorLog.ts`, `errors/errorStore.ts`): no sign-in needed; the shop comes only from a
+  verified owner token. `data/errors/YYYY-MM-DD.jsonl` (`ERRORS_DIR`), 90 days. 20 items a request, 200 a
+  device an hour, 3000 total an hour. Tokens, passwords and 7+ digit numbers scrubbed on both sides.
+- **Watcher** «سجل الأخطاء» (🐞 in the accounts header, `pages/ErrorLog.tsx`): grouped by kind + message,
+  devices under each, 1/7/30/90 days, «امسح الكل» needs the authenticator code.
+- ⚠️ Before the APK reaches Play: privacy policy + data-safety («Crash logs», «Diagnostics»).

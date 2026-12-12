@@ -5,7 +5,7 @@ import {
   IonSpinner, IonModal, IonList, IonListHeader, IonItem, IonNote, useIonAlert, useIonToast, useIonRouter,
 } from '@ionic/react';
 import {
-  logOutOutline, refreshOutline, ellipsisVertical, checkmarkCircle, banOutline, shieldOutline, ellipseOutline, logoWhatsapp,
+  logOutOutline, refreshOutline, bugOutline, ellipsisVertical, checkmarkCircle, banOutline, shieldOutline, ellipseOutline, logoWhatsapp,
 } from 'ionicons/icons';
 import { chatOnWhatsApp, ACTIVATION_INVITE, type CodeKind } from '../lib/verification';
 import {
@@ -959,6 +959,9 @@ const Accounts: React.FC = () => {
         <IonToolbar>
           <IonTitle>مراقب البقالة</IonTitle>
           <IonButtons slot="end">
+            <IonButton routerLink="/errors" aria-label="سجل الأخطاء">
+              <IonIcon slot="icon-only" icon={bugOutline} />
+            </IonButton>
             <IonButton onClick={() => void load()} aria-label="تحديث">
               <IonIcon slot="icon-only" icon={refreshOutline} />
             </IonButton>
