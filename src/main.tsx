@@ -6,6 +6,10 @@ import App from './App';
 import { FLAVOR } from './flavors';
 import { initAppScale } from './lib/appScale';
 import { applyAppearance, initialAppearance } from './theme/appearance';
+import { startErrorLog } from './lib/errorLog';
+
+// Crashes and sync failures go to the server for the owner (src/lib/errorLog.ts).
+startErrorLog();
 
 // The saved display size and the colour/night look go on <html> before the
 // first paint, so the app does not open at one size or colour and jump.

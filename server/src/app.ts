@@ -21,6 +21,7 @@ import { requireSubscription, requireNotSuspended, appOf } from './middleware/re
 import { asyncHandler } from './asyncHandler';
 import { pool } from './db';
 import { securityHeaders } from './middleware/securityHeaders';
+import { errorReportRouter, errorAdminRouter } from './routes/errorLog';
 
 // The configured Express app, with NO app.listen() — so tests can drive it
 // in-process (via supertest) and the real server (index.ts) can bind a port.
@@ -143,6 +144,10 @@ app.use(
 // (phone + admin password + authenticator code) and its own token — see
 // routes/admin.ts and middleware/requireAdmin.ts. NOT behind requireAuth: a
 // shopkeeper token must never open it.
+// The apps' error log (routes/errorLog.ts): reports in without sign-in, the
+// Watcher reads them. Mounted before /admin so its own guard runs first.
+app.use('/errors', errorReportRouter);
+app.use('/admin/errors', errorAdminRouter);
 app.use('/admin', adminRouter);
 
 // Protected test route — returns the user named in the JWT.

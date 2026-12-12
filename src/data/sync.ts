@@ -29,6 +29,7 @@ import {
 } from '../features/club/subscriptions';
 import { setAccountActive } from './account';
 import { getLocalSettings, applyServerSettings, type SettingRow } from './settingsSync';
+import { logError } from '../lib/errorLog';
 
 // Sync engine — reconciles the local SQLite store with the cloud (server's
 // daftar_db) over /sync/push + /sync/pull. Offline-first: this is best-effort
@@ -476,6 +477,7 @@ async function doSync(): Promise<SyncOutcome> {
       if (err instanceof ApiError && err.status === 402) throw err;
       attFailed = Math.max(attFailed, 1);
       console.warn('attachment sync failed', err);
+      logError('sync', err);
     }
 
     await setAccountActive(true); // a successful sync means the owner activated us
@@ -510,7 +512,7 @@ async function doSync(): Promise<SyncOutcome> {
         outcome = { status: 'offline' };
       }
     }
-    if (outcome.status === 'error') console.warn('sync failed', err);
+    if (outcome.status === 'error') { console.warn('sync failed', err); logError('sync', err); }
     await recordOutcome(outcome, unsynced);
     return outcome;
   }
