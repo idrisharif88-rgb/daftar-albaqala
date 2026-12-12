@@ -4,7 +4,7 @@
   "private": true,
   "description": "Backend API for daftar-albaqala (grocery debt ledger)",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
+    "dev": "HOST=0.0.0.0 tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
     "test": "node --env-file=.env.test --import tsx --test-concurrency=1 --test src/test/*.test.ts"
