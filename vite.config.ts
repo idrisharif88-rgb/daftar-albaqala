@@ -3,6 +3,12 @@
 import legacy from '@vitejs/plugin-legacy'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
+import { readFileSync } from 'node:fs'
+
+// The app version for the error log (src/lib/errorLog.ts), read from the Android build.
+function appVersion(): string {
+  try { return readFileSync('android/app/build.gradle', 'utf8').match(/versionName\s+"([^"]+)"/)![1] } catch { return 'dev' }
+}
 
 // index.html is the grocery build's. For the contractor build, swap what is
 // painted before any script runs — the name, and the green app-icon placeholder
@@ -23,6 +29,7 @@ function contractorHtml(): Plugin {
 
 // https://vitejs.dev/config/
 export default defineConfig({
+  define: { __APP_VERSION__: JSON.stringify(appVersion()) },
   plugins: [
     react(),
     legacy(),

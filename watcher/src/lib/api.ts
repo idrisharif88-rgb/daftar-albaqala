@@ -434,3 +434,19 @@ export interface BookExport {
 export function exportBook(userId: string): Promise<BookExport> {
   return request(`${u(userId)}/export`);
 }
+
+// ---- «سجل الأخطاء»: the apps' crash and sync-failure reports (server/src/routes/errorLog.ts) ----
+export interface ErrorDevice {
+  installId: string; device: string; platform: string; version: string; app: string;
+  storeName: string | null; count: number; lastAt: number;
+}
+export interface ErrorGroup {
+  kind: string; message: string; stack?: string; count: number; lastAt: number; devices: ErrorDevice[];
+}
+export function listErrors(days: number): Promise<{ days: number; groups: ErrorGroup[] }> {
+  return request(`/admin/errors?days=${days}`);
+}
+/** Clears the whole log; needs an authenticator code. */
+export function clearErrors(code: string): Promise<unknown> {
+  return request('/admin/errors', { method: 'DELETE', body: JSON.stringify({ code }) });
+}
