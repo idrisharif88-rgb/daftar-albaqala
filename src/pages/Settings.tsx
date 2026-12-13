@@ -34,6 +34,7 @@ import { numericInput } from '../lib/digits';
 import { useAppearance, ACCENTS, ACCENT_NAMES } from '../theme/appearance';
 import { useAppScale } from '../lib/appScale';
 import { onPrefsArrived } from '../lib/prefKeys';
+import OhdaSettings from '../features/ohda/OhdaSettings';
 import AppScaleSheet from '../components/AppScaleSheet';
 import BackupSection from '../components/BackupSection';
 import AutoReminderSection from '../components/AutoReminderSection';
@@ -647,6 +648,8 @@ const Settings: React.FC = () => {
               onChange={setScale}
               onClose={() => setScaleOpen(false)}
             />
+
+            {!isClub && <OhdaSettings />}
 
             {/* ---- Exchange rates ---- (not in «دفتر النادي»: a club charges in riyals
                 only — owner, 2026-11-21) */}

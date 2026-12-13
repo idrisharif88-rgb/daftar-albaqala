@@ -2,7 +2,7 @@ import {
   add, arrowUndoOutline, checkmarkCircle, bookOutline, cameraOutline, cardOutline, cartOutline, copyOutline,
   downloadOutline, listOutline, pricetagsOutline, printOutline, shareSocialOutline,
   syncOutline, timeOutline, todayOutline, trashOutline, peopleOutline, personCircleOutline, chatbubblesOutline,
-  barChartOutline, refreshOutline, chatbubbleEllipsesOutline,
+  barChartOutline, refreshOutline, chatbubbleEllipsesOutline, walletOutline,
 } from 'ionicons/icons';
 
 // The icons of the app's sections and of the POS section, in ONE place.
@@ -27,6 +27,7 @@ const EMPTY_SET = 'data:image/svg+xml;utf8,'
 export const ICONS = {
   debts: bookOutline,
   pos: cardOutline,
+  ohda: walletOutline,
   today: todayOutline,
   sell: cartOutline,
   history: timeOutline,
@@ -59,6 +60,7 @@ export type IconName = keyof typeof ICONS;
 export const ICON_LABELS: Record<IconName, string> = {
   debts: 'الديون',
   pos: 'نقطة البيع',
+  ohda: 'العُهد',
   today: 'اليوم',
   sell: 'بيع',
   history: 'السجل',

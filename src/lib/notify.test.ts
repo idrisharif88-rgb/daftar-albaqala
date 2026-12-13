@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  buildMessage, buildSmsMessage, printedBalanceLines, SMS_BUDGET, toIntlDigits, type InvoiceInfo,
+  buildMessage, buildSmsMessage, printedBalanceLines, SMS_BUDGET, smsUrl, toIntlDigits, type InvoiceInfo,
 } from './notify';
 import { toMinor } from '../data/money';
 import { DEFAULT_RATES, type Rates } from '../data/currencies';
@@ -539,5 +539,12 @@ describe('toIntlDigits', () => {
     expect(toIntlDigits('771234567')).toBe('967771234567');
     expect(toIntlDigits('+967 771-234-567')).toBe('967771234567');
     expect(toIntlDigits('00967771234567')).toBe('967771234567');
+  });
+  it('keeps a number written in international form (Kenya, Somalia)', () => {
+    expect(toIntlDigits('+254 712 345 678')).toBe('254712345678');
+    expect(toIntlDigits('00252612345678')).toBe('252612345678');
+  });
+  it('builds an sms: link both iPhone and Android Messages open', () => {
+    expect(smsUrl('+254712345678', 'صرف 50')).toBe(`sms:+254712345678?&body=${encodeURIComponent('صرف 50')}`);
   });
 });

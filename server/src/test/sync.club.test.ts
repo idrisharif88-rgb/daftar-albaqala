@@ -58,7 +58,7 @@ describe('club subscriptions sync', () => {
     assert.equal(got.end_date, '2026-12-15');
     assert.equal(Number(got.price), 8000);
     assert.equal(Number(got.list_price), 10000);
-    assert.ok(String(pull.body.synced_at).startsWith('v4|'));
+    assert.ok(String(pull.body.synced_at).startsWith('v5|'));
   });
 
   test('last write wins; a stale edit is acknowledged but ignored; tombstones travel', async () => {

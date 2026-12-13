@@ -36,6 +36,8 @@ const TABLES: TableSpec[] = [
   { name: 'item_groups', mutable: true, soft: true, key: 'id' },
   { name: 'club_subscriptions', mutable: true, soft: true, key: 'id' },
   { name: 'transactions', mutable: false, soft: false, key: 'id' },
+  // «العُهد» (Phase 50): after the entries it explains. Append-only.
+  { name: 'ohda_entries', mutable: false, soft: false, key: 'id' },
   // The point-of-sale section. Empty on an account that never used it.
   { name: 'pos_products', mutable: true, soft: true, key: 'id' },
   { name: 'pos_baked', mutable: false, soft: false, key: 'id' },

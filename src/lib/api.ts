@@ -334,6 +334,7 @@ export interface PushResult {
   item_groups?: TableAck;
   /** Absent from a server older than the club section. */
   club_subscriptions?: TableAck;
+  ohda_entries?: TableAck;
   /** Keyed by setting NAME rather than by UUID — a setting has no id but its
    *  key is already unique per account. Absent from a server older than
    *  settings sync. */
@@ -370,6 +371,15 @@ export interface PullItemGroup {
   id: string; customer_id: string; name: string; lines_json: string;
   created_at: string; updated_at: string; deleted_at: string | null;
 }
+/** «العُهد» (Phase 50): append-only; amount in MAJOR units on the wire. */
+export interface PushOhdaEntry {
+  id: string; kind: string; trustee_id: string; counterpart_id: string | null;
+  transaction_id: string | null; on_order: boolean | null; amount: number; currency: string;
+  batch_id: string | null; note: string | null; created_at: string;
+}
+export interface PullOhdaEntry extends Omit<PushOhdaEntry, 'amount' | 'on_order'> {
+  amount: string | number; on_order: number | boolean | null;
+}
 export interface PullClubSub {
   id: string; customer_id: string; package_name: string; days: number | string;
   list_price: string | number; price: string | number; currency: string;
@@ -385,6 +395,7 @@ export interface PullResult {
   item_groups?: PullItemGroup[];
   /** Absent from a server older than the club section. */
   club_subscriptions?: PullClubSub[];
+  ohda_entries?: PullOhdaEntry[];
   /** Opaque cursor to send as `since` next time. Do not parse it. */
   synced_at: string;
   /** More pages are waiting — call again with the new cursor. */
@@ -400,6 +411,7 @@ export function syncPush(body: {
   items?: PushItem[];
   item_groups?: PushItemGroup[];
   club_subscriptions?: PushClubSub[];
+  ohda_entries?: PushOhdaEntry[];
   settings?: SettingRow[];
 }): Promise<PushResult> {
   return request<PushResult>('/sync/push', { method: 'POST', body: JSON.stringify(body) });

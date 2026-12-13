@@ -151,6 +151,7 @@ before changing a feature.** After each phase: full write-up → HISTORY.md, one
 - 47: «نسيت كلمة المرور» — login link → Watcher 🔑 → reset code by WhatsApp → user picks the new password. Migration **029**.
 - 48: new accounts locked (`AccountLock`) until number verified + activated (replaces 2026-11-20's «book works before verification»).
 - 49: security pass — password rule (8+, digit, symbol), sign-up hides taken numbers (202 + code → `/auth/register/confirm`), `token_version` (migration **030**), sliding 30-day tokens (`X-Renewed-Token`), security headers.
+- 50: «العُهد» custody/hawala section (`src/features/ohda/`): trustee / recipient / tenant, payouts, rent, pro-rata pool loans, «عليه لي» / «عليّ له». Migration **031**, local v17, cursor v5; web SMS via `sms:` link.
 
 ## ⚠️ Rules that still bite (details in HISTORY.md)
 - **Never re-add** `SEND_SMS` (except the `direct` build type, never shipped to Play),
@@ -158,11 +159,11 @@ before changing a feature.** After each phase: full write-up → HISTORY.md, one
   Check the **merged** manifest (rebuild first — stale merged manifests lie).
 - **Hand-written SQL on `customers`** MUST set `updated_at=UTC_TIMESTAMP()` or phones discard it.
 - **Local schema:** add columns only via `src/data/migrations.ts` (`PRAGMA user_version`), never `schema.ts`.
-  Server DDL = `server/db/migrations/NNN_*.sql`, run as **root** (latest: **030**); deploy server
+  Server DDL = `server/db/migrations/NNN_*.sql`, run as **root** (latest: **031**); deploy server
   before the app. Update `schema.sql` too.
 - **SQLite on Android:** multi-statement `execSQL` splits on `";\n"` — one statement per line.
 - **Account switch wipe** (`src/data/owner.ts`) must include every new local table.
-- **Sync cursor** is versioned (now `v4`); old versions must still decode, new tables start from zero.
+- **Sync cursor** is versioned (now `v5`); old versions must still decode, new tables start from zero.
 - **Money on the wire = major units**, local = INTEGER minor units.
 - **Dates in messages/PDF:** build by hand with Latin digits; never `toLocaleString('ar')`.
 - **Ionic overlays:** one overlay per hook instance — a sheet opened from another sheet on the

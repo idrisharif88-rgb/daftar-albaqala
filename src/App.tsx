@@ -28,6 +28,9 @@ import { firstPosTab, usePosTabs } from './features/pos/PosFooter';
 import Invoice from './pages/Invoice';
 import ClubHome from './features/club/ClubHome';
 import ClubMember from './features/club/ClubMember';
+import OhdaHome from './features/ohda/OhdaHome';
+import OhdaTrustee from './features/ohda/OhdaTrustee';
+import OhdaPerson from './features/ohda/OhdaPerson';
 import ClubPackages from './features/club/ClubPackages';
 import Settings from './pages/Settings';
 import Login from './pages/Login';
@@ -296,6 +299,16 @@ const Routes: React.FC = () => {
         </Route>
         <Route exact path="/club/members/:id">
           {club(<ClubMember />)}
+        </Route>
+        {/* «العُهد» (Phase 50): part of the grocery book, so the same guard. */}
+        <Route exact path="/ohda">
+          {ledger(<OhdaHome />)}
+        </Route>
+        <Route exact path="/ohda/trustee/:id">
+          {ledger(<OhdaTrustee />)}
+        </Route>
+        <Route exact path="/ohda/person/:id">
+          {ledger(<OhdaPerson />)}
         </Route>
         {/* The owner's own notebook — no other account can reach it. */}
         <Route exact path="/notebook">

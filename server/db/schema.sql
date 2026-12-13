@@ -219,6 +219,35 @@ CREATE TABLE IF NOT EXISTS club_subscriptions (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ------------------------------------------------------------
+-- العُهد — من استلم، وهل بأمر المرسل، وسلف المتجر من المجموع (031)
+-- المبلغ نفسه (حوالة / إيجار / صرف) حركة في دفتر صاحب العهدة
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS ohda_entries (
+  id              CHAR(36)      NOT NULL,
+  user_id         CHAR(36)      NOT NULL,
+  kind            VARCHAR(10)   NOT NULL,
+  trustee_id      CHAR(36)      NOT NULL,
+  counterpart_id  CHAR(36)      NULL,
+  transaction_id  CHAR(36)      NULL,
+  on_order        TINYINT(1)    NULL,
+  amount          DECIMAL(12,2) NOT NULL,
+  currency        VARCHAR(8)    NOT NULL DEFAULT 'YER',
+  batch_id        CHAR(36)      NULL,
+  note            VARCHAR(255)  NULL,
+  created_at      DATETIME      NOT NULL,
+
+  server_updated_at DATETIME(3) NOT NULL
+    DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+
+  PRIMARY KEY (id),
+  CONSTRAINT fk_ohda_user    FOREIGN KEY (user_id)    REFERENCES users(id),
+  CONSTRAINT fk_ohda_trustee FOREIGN KEY (trustee_id) REFERENCES customers(id),
+  KEY idx_ohda_user_trustee (user_id, trustee_id),
+  KEY idx_ohda_user_counterpart (user_id, counterpart_id),
+  KEY idx_ohda_sync (user_id, server_updated_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
 -- المرفقات — ملف مرتبط بحركة (صورة منتج، صورة فاتورة، إثبات دفع)
 -- السجل (الوصف) يُزامَن كبقية الجداول؛ أما البايتات فتُخزَّن على القرص
 -- تحت ATTACH_DIR عبر routes/attachments.ts، لا داخل هذا الصف.

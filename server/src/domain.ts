@@ -24,6 +24,9 @@ export const VALID_ROLES = new Set([
   'worker', 'client', 'broker', 'materials',
   // «دفتر النادي» (Phase 43): a club's subscriber.
   'member',
+  // «العُهد» (Phase 50): a sender abroad, the people paid on his order, and
+  // the tenants whose rent is collected for him.
+  'trustee', 'recipient', 'tenant',
 ]);
 export const DEFAULT_ROLE = 'customer';
 
@@ -65,6 +68,10 @@ export const SYNCABLE_SETTING_KEYS = new Set([
   'ui_tour_club',
   // The club's packages, as one JSON list (Phase 43).
   'club_packages',
+  // «العُهد» (Phase 50): the section is on, and whether a sender is told of
+  // each payout from his money.
+  'ohda_enabled',
+  'ohda_notify_trustee',
 ]);
 
 // Matches the VARCHAR(512) the column is declared as — checked here so an
@@ -85,3 +92,9 @@ export const maxSettingLength = (key: string): number =>
 // larger value, and a truncated JSON array is not a shorter group, it is a
 // broken one.
 export const MAX_GROUP_LINES_LENGTH = 8000;
+
+// «العُهد» (Phase 50): what an entry in ohda_entries records. The first three
+// explain a ledger entry on the sender; a loan / repay is the shop borrowing
+// from the pool and has no ledger entry (see migration 031).
+export const OHDA_LEDGER_KINDS = new Set(['transfer', 'rent', 'payout']);
+export const OHDA_LOAN_KINDS = new Set(['loan', 'repay']);

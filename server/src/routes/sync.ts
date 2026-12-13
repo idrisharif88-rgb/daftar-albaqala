@@ -4,7 +4,8 @@ import { asyncHandler } from '../asyncHandler';
 import { AuthedRequest } from '../middleware/auth';
 import {
   DEFAULT_CURRENCY, DEFAULT_ROLE, MAX_GROUP_LINES_LENGTH, maxSettingLength, REMINDER_DAYS,
-  SYNCABLE_SETTING_KEYS, VALID_CURRENCIES, VALID_ROLES, VALID_TXN_TYPES,
+  OHDA_LEDGER_KINDS, OHDA_LOAN_KINDS, SYNCABLE_SETTING_KEYS, VALID_CURRENCIES, VALID_ROLES,
+  VALID_TXN_TYPES,
 } from '../domain';
 
 const router = Router();
@@ -78,6 +79,7 @@ router.post(
     const items: Row[] = Array.isArray(req.body?.items) ? req.body.items : [];
     const itemGroups: Row[] = Array.isArray(req.body?.item_groups) ? req.body.item_groups : [];
     const clubSubs: Row[] = Array.isArray(req.body?.club_subscriptions) ? req.body.club_subscriptions : [];
+    const ohdaEntries: Row[] = Array.isArray(req.body?.ohda_entries) ? req.body.ohda_entries : [];
 
     const result: {
       customers: TableResult;
@@ -86,6 +88,7 @@ router.post(
       items: TableResult;
       item_groups: TableResult;
       club_subscriptions: TableResult;
+      ohda_entries: TableResult;
     } = {
       customers: { accepted: [], rejected: [] },
       transactions: { accepted: [], rejected: [] },
@@ -93,6 +96,7 @@ router.post(
       items: { accepted: [], rejected: [] },
       item_groups: { accepted: [], rejected: [] },
       club_subscriptions: { accepted: [], rejected: [] },
+      ohda_entries: { accepted: [], rejected: [] },
     };
 
     // Run the whole batch in one DB transaction: either the merge commits as a
@@ -448,6 +452,69 @@ router.post(
         result.transactions.accepted.push(id);
       }
 
+      // ---- ohda_entries: append-only, insert if the UUID is new ----
+      // «العُهد» (Phase 50). AFTER transactions: a transfer / rent / payout row
+      // explains a ledger entry, which may arrive in this same request. Every
+      // id it points at must belong to THIS owner.
+      const ownsCustomer = async (cid: string) => {
+        const [r] = await conn.query('SELECT id FROM customers WHERE id = ? AND user_id = ?', [cid, req.userId]);
+        return (r as Row[]).length > 0;
+      };
+      for (const o of ohdaEntries) {
+        const id = o.id ? String(o.id) : '';
+        if (!id) continue;
+        const kind = String(o.kind ?? '');
+        const trusteeId = o.trustee_id ? String(o.trustee_id) : '';
+        const counterpartId = o.counterpart_id ? String(o.counterpart_id) : null;
+        const transactionId = o.transaction_id ? String(o.transaction_id) : null;
+        const amt = Number(o.amount);
+        const currency = o.currency ? String(o.currency) : DEFAULT_CURRENCY;
+        const batchId = o.batch_id ? String(o.batch_id).slice(0, 36) : null;
+        const onOrder = kind === 'payout' ? (o.on_order === false || Number(o.on_order) === 0 ? 0 : 1) : null;
+        const note = o.note ? String(o.note).slice(0, 255) : null;
+        const createdAt = o.created_at ? new Date(o.created_at as string) : new Date();
+        const ledger = OHDA_LEDGER_KINDS.has(kind);
+        const loan = OHDA_LOAN_KINDS.has(kind);
+        if (!trusteeId || (!ledger && !loan) || (ledger && !transactionId) || (loan && !batchId) ||
+            (kind === 'payout' && !counterpartId) || !VALID_CURRENCIES.has(currency) ||
+            !Number.isFinite(amt) || amt <= 0 || Number.isNaN(createdAt.getTime())) {
+          result.ohda_entries.rejected.push({ id, reason: 'invalid' });
+          continue;
+        }
+
+        const [existsRows] = await conn.query('SELECT user_id FROM ohda_entries WHERE id = ?', [id]);
+        const existing = (existsRows as Row[])[0];
+        if (existing) {
+          if (existing.user_id === req.userId) result.ohda_entries.accepted.push(id);
+          else result.ohda_entries.rejected.push({ id, reason: 'foreign_owner' });
+          continue;
+        }
+
+        if (!(await ownsCustomer(trusteeId)) || (counterpartId && !(await ownsCustomer(counterpartId)))) {
+          result.ohda_entries.rejected.push({ id, reason: 'missing_customer' });
+          continue;
+        }
+        if (transactionId) {
+          const [txRows] = await conn.query(
+            'SELECT customer_id FROM transactions WHERE id = ? AND user_id = ?', [transactionId, req.userId]
+          );
+          const tx = (txRows as Row[])[0];
+          // Not stored yet → retry later (same reason the client already retries).
+          if (!tx) { result.ohda_entries.rejected.push({ id, reason: 'missing_customer' }); continue; }
+          if (tx.customer_id !== trusteeId) { result.ohda_entries.rejected.push({ id, reason: 'invalid' }); continue; }
+        }
+
+        await conn.query(
+          `INSERT INTO ohda_entries
+             (id, user_id, kind, trustee_id, counterpart_id, transaction_id, on_order, amount, currency,
+              batch_id, note, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [id, req.userId, kind, trusteeId, counterpartId, transactionId, onOrder, amt.toFixed(2), currency,
+           batchId, note, createdAt]
+        );
+        result.ohda_entries.accepted.push(id);
+      }
+
       // ---- settings: one row per key, last-write-wins by updated_at ----
       //
       // The merge is done by the DATABASE, in a single statement, rather than
@@ -516,6 +583,7 @@ interface PullCursor {
   items: TableCursor;
   itemGroups: TableCursor;
   clubSubs: TableCursor;
+  ohda: TableCursor;
 }
 
 const CURSOR_VERSION = 'v1';
@@ -529,16 +597,19 @@ const CURSOR_VERSION_V2 = 'v2';
 const CURSOR_VERSION_V3 = 'v3';
 // v4 adds the club's subscriptions (Phase 43). A v3 cursor starts them at zero.
 const CURSOR_VERSION_V4 = 'v4';
+// v5 adds «العُهد» (Phase 50). A v4 cursor starts them at zero.
+const CURSOR_VERSION_V5 = 'v5';
 const EPOCH = () => new Date(0);
 
 function encodeCursor(c: PullCursor): string {
   return [
-    CURSOR_VERSION_V4,
+    CURSOR_VERSION_V5,
     c.customers.ts.toISOString(), c.customers.id,
     c.transactions.ts.toISOString(), c.transactions.id,
     c.items.ts.toISOString(), c.items.id,
     c.itemGroups.ts.toISOString(), c.itemGroups.id,
     c.clubSubs.ts.toISOString(), c.clubSubs.id,
+    c.ohda.ts.toISOString(), c.ohda.id,
   ].join('|');
 }
 
@@ -548,7 +619,24 @@ function encodeCursor(c: PullCursor): string {
 function decodeCursor(raw: string | undefined): PullCursor | null {
   const fresh = (): TableCursor => ({ ts: EPOCH(), id: '' });
   if (!raw) {
-    return { customers: fresh(), transactions: fresh(), items: fresh(), itemGroups: fresh(), clubSubs: fresh() };
+    return {
+      customers: fresh(), transactions: fresh(), items: fresh(), itemGroups: fresh(), clubSubs: fresh(),
+      ohda: fresh(),
+    };
+  }
+
+  if (raw.startsWith(`${CURSOR_VERSION_V5}|`)) {
+    const [, cts, cid, tts, tid, its, iid, gts, gid, sts, sid, ots, oid] = raw.split('|');
+    const dates = [cts, tts, its, gts, sts, ots].map((v) => new Date(v));
+    if (dates.some((d) => Number.isNaN(d.getTime()))) return null;
+    return {
+      customers: { ts: dates[0], id: cid ?? '' },
+      transactions: { ts: dates[1], id: tid ?? '' },
+      items: { ts: dates[2], id: iid ?? '' },
+      itemGroups: { ts: dates[3], id: gid ?? '' },
+      clubSubs: { ts: dates[4], id: sid ?? '' },
+      ohda: { ts: dates[5], id: oid ?? '' },
+    };
   }
 
   if (raw.startsWith(`${CURSOR_VERSION_V4}|`)) {
@@ -561,6 +649,7 @@ function decodeCursor(raw: string | undefined): PullCursor | null {
       items: { ts: dates[2], id: iid ?? '' },
       itemGroups: { ts: dates[3], id: gid ?? '' },
       clubSubs: { ts: dates[4], id: sid ?? '' },
+      ohda: fresh(),
     };
   }
 
@@ -580,6 +669,7 @@ function decodeCursor(raw: string | undefined): PullCursor | null {
       items: { ts: itemsTs, id: iid ?? '' },
       itemGroups: { ts: groupsTs, id: gid ?? '' },
       clubSubs: fresh(),
+      ohda: fresh(),
     };
   }
 
@@ -600,6 +690,7 @@ function decodeCursor(raw: string | undefined): PullCursor | null {
       // baskets, so it starts at the beginning of that table.
       itemGroups: fresh(),
       clubSubs: fresh(),
+      ohda: fresh(),
     };
   }
 
@@ -616,6 +707,7 @@ function decodeCursor(raw: string | undefined): PullCursor | null {
       items: fresh(),
       itemGroups: fresh(),
       clubSubs: fresh(),
+      ohda: fresh(),
     };
   }
 
@@ -624,7 +716,7 @@ function decodeCursor(raw: string | undefined): PullCursor | null {
   // Legacy clients sent a plain timestamp and expected `>=` semantics.
   return {
     customers: { ts, id: '' }, transactions: { ts, id: '' },
-    items: fresh(), itemGroups: fresh(), clubSubs: fresh(),
+    items: fresh(), itemGroups: fresh(), clubSubs: fresh(), ohda: fresh(),
   };
 }
 
@@ -733,6 +825,17 @@ router.get(
       [req.userId, cursor.clubSubs.ts, cursor.clubSubs.ts, cursor.clubSubs.id, limit + 1]
     );
 
+    // «العُهد» (Phase 50): append-only, so no tombstones to carry.
+    const [ohdaRows] = await pool.query(
+      `SELECT id, kind, trustee_id, counterpart_id, transaction_id, on_order, amount, currency,
+              batch_id, note, created_at, server_updated_at
+         FROM ohda_entries
+        WHERE user_id = ? AND ${after}
+        ORDER BY server_updated_at ASC, id ASC
+        LIMIT ?`,
+      [req.userId, cursor.ohda.ts, cursor.ohda.ts, cursor.ohda.id, limit + 1]
+    );
+
     // Settings ride along OUTSIDE the keyset cursor: the whole set is returned
     // on every pull, page or no page. It is a dozen short strings, so there is
     // nothing to page, and sending them unconditionally means a device that
@@ -748,17 +851,20 @@ router.get(
     const allItems = itemRows as Row[];
     const allGroups = groupRows as Row[];
     const allClub = clubRows as Row[];
+    const allOhda = ohdaRows as Row[];
     const moreCustomers = allCustomers.length > limit;
     const moreTransactions = allTransactions.length > limit;
     const moreItems = allItems.length > limit;
     const moreGroups = allGroups.length > limit;
     const moreClub = allClub.length > limit;
+    const moreOhda = allOhda.length > limit;
     const customers = moreCustomers ? allCustomers.slice(0, limit) : allCustomers;
     const transactions = moreTransactions ? allTransactions.slice(0, limit) : allTransactions;
     const items = moreItems ? allItems.slice(0, limit) : allItems;
     const itemGroups = moreGroups ? allGroups.slice(0, limit) : allGroups;
     const clubSubscriptions = moreClub ? allClub.slice(0, limit) : allClub;
-    const hasMore = moreCustomers || moreTransactions || moreItems || moreGroups || moreClub;
+    const ohdaEntriesOut = moreOhda ? allOhda.slice(0, limit) : allOhda;
+    const hasMore = moreCustomers || moreTransactions || moreItems || moreGroups || moreClub || moreOhda;
 
     // Advance each table's cursor to its own last delivered row.
     const advance = (rows: Row[], previous: TableCursor): TableCursor => {
@@ -772,6 +878,7 @@ router.get(
       items: advance(items, cursor.items),
       itemGroups: advance(itemGroups, cursor.itemGroups),
       clubSubs: advance(clubSubscriptions, cursor.clubSubs),
+      ohda: advance(ohdaEntriesOut, cursor.ohda),
     };
 
     // Once fully drained, rewind to a moment safely in the past.
@@ -786,7 +893,7 @@ router.get(
       const safe = { ts: new Date(serverNow.getTime() - CURSOR_REWIND_MS), id: '' };
       next = {
         customers: safe, transactions: { ...safe },
-        items: { ...safe }, itemGroups: { ...safe }, clubSubs: { ...safe },
+        items: { ...safe }, itemGroups: { ...safe }, clubSubs: { ...safe }, ohda: { ...safe },
       };
     }
 
@@ -796,6 +903,7 @@ router.get(
       items,
       item_groups: itemGroups,
       club_subscriptions: clubSubscriptions,
+      ohda_entries: ohdaEntriesOut,
       settings: settingRows as Row[],
       synced_at: encodeCursor(next),
       has_more: hasMore,

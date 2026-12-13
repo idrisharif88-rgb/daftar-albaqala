@@ -294,7 +294,9 @@ export function setStoreName(
 // their own role codes (src/flavors/ in the shop app).
 export type Role =
   | 'customer' | 'supplier' | 'partner'
-  | 'worker' | 'client' | 'broker' | 'materials' | 'member';
+  | 'worker' | 'client' | 'broker' | 'materials' | 'member'
+  // «العُهد» (Phase 50), inside the grocery app
+  | 'trustee' | 'recipient' | 'tenant';
 export type TxnType = 'debt' | 'payment';
 
 export interface Balance {

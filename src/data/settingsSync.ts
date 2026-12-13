@@ -36,6 +36,9 @@ export const SYNCABLE_KEYS = [
   'ui_tour_club',
   // The club's packages, one JSON list (features/club/packages.ts).
   'club_packages',
+  // «العُهد» (Phase 50): the section is on; a sender is told of each payout.
+  'ohda_enabled',
+  'ohda_notify_trustee',
 ] as const;
 
 /** One setting on the wire. `updated_at` is the phone clock that wrote it. */
