@@ -1845,3 +1845,21 @@ Device test on the Note 9 (2.7 (19), 13 tests) passed; the owner's 4 notes fixed
   (standings, moves with 🗑️, people, «مسح كل بيانات العُهد»).
 - Tests: `admin.ohda.test.ts` (5). Server 266/266, app 185/185.
 - Deploy: 032 as root → pull + build + restart → Watcher APK → app APK. Then switch it on for your account.
+
+## Status — CODE READY (Phase 51: web version for iPhone — falyaktub.shahed.uk) (2026-12-13)
+- **`npm run build:web`** = `VITE_API_BASE=/api VITE_POS=1 npm run build`: the browser calls `/api` on its
+  own domain (the server has no CORS), so nginx must pass `/api/` → `127.0.0.1:3002`.
+- **Offline:** `scripts/sw.template.js` → `dist/sw.js` (vite plugin `serviceWorker()` fills in the
+  build's files + a version hash). App files cache-first, pages network-first with the cached shell
+  offline, `/api` never touched. Legacy chunks and videos are not precached. Registered by
+  `src/lib/serviceWorker.ts` only on web production builds. Tested: headless Chromium reloads `/home`
+  offline. 🐞 First try failed silently: the placeholders also appeared in the template's comment,
+  so `.replace` filled the comment, not the code.
+- **iPhone:** real `manifest.json` (name, RTL, green, 192/512 icons from `play-assets/app-icon-512.png`),
+  `apple-touch-icon` 180, `apple-mobile-web-app-capable`, `theme-color`.
+- **Hidden on web:** contacts buttons (`contactPickerAvailable()`, Android only); Bluetooth/system print
+  were already Android-only. SMS = `sms:` link (Phase 50).
+- ⏳ Hosting not done: DNS `falyaktub` → droplet, build, nginx site, certbot. Drive on web needs
+  `https://falyaktub.shahed.uk` added as an authorized JS origin of the Web OAuth client.
+- ⚠️ On iPhone the app must be **added to the Home Screen**, or Safari may delete its local data after
+  7 days unused.

@@ -7,7 +7,7 @@ import {
 import { trashOutline, createOutline, documentTextOutline, personAddOutline } from 'ionicons/icons';
 import { getSettings, messageSender } from '../../data/settings';
 import { getRates } from '../../data/rates';
-import { pickContact } from '../../lib/contacts';
+import { contactPickerAvailable, pickContact } from '../../lib/contacts';
 import { phoneInput } from '../../lib/digits';
 import { ShareCancelledError } from '../../lib/shareTarget';
 import { getCustomer, softDeleteCustomer, type Customer } from '../../data/customers';
@@ -297,10 +297,12 @@ const ClubMember: React.FC = () => {
           </IonHeader>
           <IonContent>
             <div className="sub-form">
-              <IonButton expand="block" fill="outline" className="club-btn-out" onClick={() => void editFromContacts()}>
-                <IonIcon slot="start" icon={personAddOutline} />
-                جهات الاتصال
-              </IonButton>
+              {contactPickerAvailable() && (
+                <IonButton expand="block" fill="outline" className="club-btn-out" onClick={() => void editFromContacts()}>
+                  <IonIcon slot="start" icon={personAddOutline} />
+                  جهات الاتصال
+                </IonButton>
+              )}
               <section className="sub-block">
                 <h3>الاسم</h3>
                 <IonInput className="sub-date" aria-label="الاسم" value={eName} onIonInput={(e) => setEName(e.detail.value ?? '')} />

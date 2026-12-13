@@ -29,6 +29,12 @@ interface ContactPickerPlugin {
 
 const ContactPicker = registerPlugin<ContactPickerPlugin>('ContactPicker');
 
+/** The phone's own contacts picker exists only in the Android app — a browser
+ *  (the iPhone web version) has none, so the button is not shown there. */
+export function contactPickerAvailable(): boolean {
+  return Capacitor.getPlatform() === 'android';
+}
+
 export async function pickContact(): Promise<PickedContact | null> {
   expectReturn(); // the lock must not greet the owner on the way back
   if (Capacitor.getPlatform() !== 'android') return null;

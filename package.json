@@ -10,6 +10,7 @@
     "dev": "vite",
     "dev:contractor": "VITE_FLAVOR=contractor vite",
     "build": "tsc && vite build",
+    "build:web": "VITE_API_BASE=/api VITE_POS=1 npm run build",
     "build:contractor": "VITE_FLAVOR=contractor npm run build",
     "android:grocery": "npm run build && npx cap sync android && sh scripts/flavor-assets.sh grocery",
     "android:contractor": "VITE_FLAVOR=contractor sh -c 'npm run build && npx cap sync android' && sh scripts/flavor-assets.sh contractor",

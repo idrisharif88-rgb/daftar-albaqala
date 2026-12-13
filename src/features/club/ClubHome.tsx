@@ -14,7 +14,7 @@ import { SyncWarning, SYNC_PROBLEM_TEXT } from '../../components/SyncWarning';
 import { GOOGLE_ENABLED } from '../../lib/googleDrive';
 import { useDriveBackup } from '../../lib/useDriveBackup';
 import { phoneInput } from '../../lib/digits';
-import { pickContact } from '../../lib/contacts';
+import { contactPickerAvailable, pickContact } from '../../lib/contacts';
 import { arabicDate } from './messages';
 import { useClubActions } from './useClubActions';
 import WelcomeCard from '../../components/WelcomeCard';
@@ -245,10 +245,12 @@ const ClubHome: React.FC = () => {
             </IonToolbar>
           </IonHeader>
           <IonContent className="ion-padding">
-            <IonButton expand="block" fill="outline" className="club-btn-out" onClick={() => void fromContacts()}>
-              <IonIcon slot="start" icon={personAddOutline} />
-              جهات الاتصال
-            </IonButton>
+            {contactPickerAvailable() && (
+              <IonButton expand="block" fill="outline" className="club-btn-out" onClick={() => void fromContacts()}>
+                <IonIcon slot="start" icon={personAddOutline} />
+                جهات الاتصال
+              </IonButton>
+            )}
             <IonList>
               <IonItem>
                 <IonInput label="الاسم" labelPlacement="stacked" value={name} placeholder="مثال: علي سالم"
