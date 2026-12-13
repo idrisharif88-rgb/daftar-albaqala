@@ -825,10 +825,12 @@ router.get(
       [req.userId, cursor.clubSubs.ts, cursor.clubSubs.ts, cursor.clubSubs.id, limit + 1]
     );
 
-    // «العُهد» (Phase 50): append-only, so no tombstones to carry.
+    // «العُهد» (Phase 50): append-only from the phones. A move deleted in the
+    // Watcher (032) comes down as a tombstone (deleted_at) so the phones drop
+    // it; an app that predates 032 just ignores the extra field.
     const [ohdaRows] = await pool.query(
       `SELECT id, kind, trustee_id, counterpart_id, transaction_id, on_order, amount, currency,
-              batch_id, note, created_at, server_updated_at
+              batch_id, note, created_at, deleted_at, server_updated_at
          FROM ohda_entries
         WHERE user_id = ? AND ${after}
         ORDER BY server_updated_at ASC, id ASC

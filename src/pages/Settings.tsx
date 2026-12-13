@@ -71,7 +71,7 @@ const Settings: React.FC = () => {
   const [deleting, setDeleting] = useState(false);
   const [active, setActive] = useState(true); // assume active until we check
   const [version, setVersion] = useState<string | null>(null);
-  const { logout, isOwner, syncConsent, answerSyncConsent, multiDevice, phoneVerified, isClub } = useAuth();
+  const { logout, isOwner, syncConsent, answerSyncConsent, multiDevice, phoneVerified, isClub, ohdaAllowed } = useAuth();
   // «عدة أجهزة»: who uses THIS phone («أحمد · 727»), shown + editable here.
   const [deviceUser, setDeviceUserLabel] = useState<string | null>(null);
   useEffect(() => {
@@ -649,7 +649,7 @@ const Settings: React.FC = () => {
               onClose={() => setScaleOpen(false)}
             />
 
-            {!isClub && <OhdaSettings />}
+            {!isClub && ohdaAllowed && <OhdaSettings />}
 
             {/* ---- Exchange rates ---- (not in «دفتر النادي»: a club charges in riyals
                 only — owner, 2026-11-21) */}

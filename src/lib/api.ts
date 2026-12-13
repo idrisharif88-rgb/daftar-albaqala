@@ -123,6 +123,8 @@ export interface Me {
   drive_backup: boolean;
   /** The point-of-sale section, switched on per account by the owner. */
   pos_enabled: boolean;
+  /** «العُهد», switched on per account by the developer (Watcher, 032). */
+  ohda_enabled?: boolean;
   /** POS staff accounts, switched on per account by the developer (Watcher). */
   pos_staff_enabled?: boolean;
   /** POS notes, switched on per account by the developer (Watcher). */
@@ -379,6 +381,8 @@ export interface PushOhdaEntry {
 }
 export interface PullOhdaEntry extends Omit<PushOhdaEntry, 'amount' | 'on_order'> {
   amount: string | number; on_order: number | boolean | null;
+  /** Set when the move was deleted in the Watcher (032); absent from an older server. */
+  deleted_at?: string | null;
 }
 export interface PullClubSub {
   id: string; customer_id: string; package_name: string; days: number | string;

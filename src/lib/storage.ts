@@ -49,6 +49,18 @@ export function setPosAllowed(on: boolean): void {
   if (on) localStorage.setItem(POS_KEY, '1'); else localStorage.removeItem(POS_KEY);
 }
 
+// «العُهد» (032): the developer switched the section on for this account —
+// remembered so it still shows offline. Refreshed from GET /me on every launch.
+const OHDA_KEY = 'daftar.ohda-allowed';
+
+export function getOhdaAllowed(): boolean {
+  return localStorage.getItem(OHDA_KEY) === '1';
+}
+
+export function setOhdaAllowed(on: boolean): void {
+  if (on) localStorage.setItem(OHDA_KEY, '1'); else localStorage.removeItem(OHDA_KEY);
+}
+
 // «عدة أجهزة»: the developer switched this account to several phones — each
 // entry then says who recorded it (data/deviceUser.ts). Refreshed from GET /me.
 const MULTI_DEVICE_KEY = 'daftar.multi-device';

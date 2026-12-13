@@ -5,7 +5,7 @@ import { forgetDriveBackup } from '../data/driveBackup';
 import * as api from './api';
 import {
   getToken, setToken, clearToken, getPhone, setPhone, getDriveAllowed, setDriveAllowed,
-  getPosAllowed, setPosAllowed, getPosStaffAllowed, setPosStaffAllowed, getStaff, setStaff, getPosNotesAllowed, setPosNotesAllowed, getMultiDevice, setMultiDevice,
+  getPosAllowed, setPosAllowed, getOhdaAllowed, setOhdaAllowed, getPosStaffAllowed, setPosStaffAllowed, getStaff, setStaff, getPosNotesAllowed, setPosNotesAllowed, getMultiDevice, setMultiDevice,
   getAccountType, setAccountType, type AccountType,
   type StoredStaff, getAccountGate, setAccountGate, gateOf, type AccountGate } from './storage';
 import { ensureLocalOwner } from '../data/owner';
@@ -52,6 +52,8 @@ interface AuthState {
   driveBackupAllowed: boolean;
   /** The point-of-sale section was switched on for this account (Watcher). */
   posAllowed: boolean;
+  /** «العُهد» was switched on for this account (Watcher, 032). */
+  ohdaAllowed: boolean;
   /** Staff accounts were switched on for this OWNER's shop (Watcher). */
   posStaffAllowed: boolean;
   /** «عدة أجهزة»: several phones on this account; each asks who uses it. */
@@ -100,6 +102,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [phone, setPhoneState] = useState<string | null>(getPhone);
   const [driveAllowed, setDriveAllowedState] = useState<boolean>(getDriveAllowed);
   const [posAllowed, setPosAllowedState] = useState<boolean>(getPosAllowed);
+  const [ohdaAllowed, setOhdaAllowedState] = useState<boolean>(getOhdaAllowed);
   const [posStaffAllowed, setPosStaffAllowedState] = useState<boolean>(getPosStaffAllowed);
   const [multiDevice, setMultiDeviceState] = useState<boolean>(getMultiDevice);
   const [accountType, setAccountTypeState] = useState<AccountType>(getAccountType);
@@ -203,6 +206,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setDriveAllowedState(false);
     setPosAllowed(false);
     setPosAllowedState(false);
+    setOhdaAllowed(false);
+    setOhdaAllowedState(false);
     setPosStaffAllowedState(false);
     setMultiDevice(false);
     setMultiDeviceState(false);
@@ -255,6 +260,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setDriveAllowedState(res.user.drive_backup === true);
       setPosAllowed(res.user.pos_enabled === true);
       setPosAllowedState(res.user.pos_enabled === true);
+      setOhdaAllowed(res.user.ohda_enabled === true);
+      setOhdaAllowedState(res.user.ohda_enabled === true);
       setPosStaffAllowed(res.user.pos_staff_enabled === true);
       setPosStaffAllowedState(res.user.pos_staff_enabled === true);
       setMultiDevice(res.user.multi_device === true);
@@ -321,6 +328,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         driveBackupAllowed: authed && !staff && driveAllowed,
         // Staff exist only to use the POS; the server gates it per request.
         posAllowed: authed && (staff !== null || posAllowed),
+        // The developer's own account always has it (like the POS for him).
+        ohdaAllowed: authed && !staff && (ohdaAllowed || isOwnerPhone(phone)),
         posStaffAllowed: authed && !staff && posStaffAllowed,
         multiDevice: authed && !staff && multiDevice,
         isClub: authed && !staff && accountType === 'club',

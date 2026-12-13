@@ -67,6 +67,9 @@ export interface NotifyInput {
    * balance AFTER this entry, as the standard message would show it.
    */
   compose?: (info: { senderName: string; balanceAfter: number }) => Messages;
+  /** Optional sheet title — when two notices go out in a row, each one says
+   *  who it is for («العُهد»). */
+  header?: string;
 }
 
 /** Resolves true when the entry was committed, false when the owner backed
@@ -178,7 +181,7 @@ export function useContactNotifier(): (input: NotifyInput) => Promise<boolean> {
   }, [presentSheet, confirmCancel, presentAlert, presentToast]);
 
   return useCallback(async (
-    { customerId, type, amount, currency, note, invoice, notice, commit, compose }: NotifyInput,
+    { customerId, type, amount, currency, note, invoice, notice, commit, compose, header: title }: NotifyInput,
   ): Promise<boolean> => {
     const c = await getCustomer(customerId);
     if (!c) return false;
@@ -219,7 +222,7 @@ export function useContactNotifier(): (input: NotifyInput) => Promise<boolean> {
       : { whatsapp: buildMessage(input), sms: buildSmsMessage(input) };
 
     // «دفتر النادي» speaks of a subscriber, not a contact.
-    const header = c.role === 'member' ? 'إرسال إشعار للمشترك' : 'إرسال إشعار للجهة';
+    const header = title ?? (c.role === 'member' ? 'إرسال إشعار للمشترك' : 'إرسال إشعار للجهة');
     return new Promise<boolean>((resolve) => {
       presentSendSheet(c.phone, texts, commit, resolve, header);
     });

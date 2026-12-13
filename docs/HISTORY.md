@@ -1817,3 +1817,31 @@ Mohammed Y» until his money runs out. Plan approved as the «العُهد» art
   notify (+intl). Server 261/261, app 184/184. Browser-tested headless (Playwright, 390×844): people,
   transfers, payouts, below 0, rent, loan / repay / over-borrow, archive, settings.
 - ⏳ Not yet: deploy (031 as root → pull → restart), device test (Note 9 + iPhone), web hosting.
+
+## Status — BUILT (Phase 50.1: «العُهد» test notes + Watcher control) (2026-12-13)
+Device test on the Note 9 (2.7 (19), 13 tests) passed; the owner's 4 notes fixed:
+1. **Messages** rewritten (`features/ohda/messages.ts`): a title line (إيصال استلام / إشعار صرف من عهدتك /
+   إشعار إيداع في عهدتك / إيصال استلام إيجار), then المبلغ / المستلم / بناءً على / البيان / التاريخ, then
+   «الرصيد المتبقي في عهدتك» or «عليك لنا … (ملتزم بالسداد)».
+2. **«أنا (صاحب المحل)»** is the first receiver in صرف (owner chose option B over a 3rd tag button):
+   an ordinary recipient row with the owner's own number (`ensureSelfRecipient`, made on first use).
+   No receipt to himself; the sender's notice reads «المستلم: صاحب المحل (سلفة)».
+3. **Two notices in a row** now say who each is for: «إشعار إلى علي (المستلم)» then «إشعار إلى أحمد
+   (صاحب العهدة)» (`useContactNotifier` takes an optional `header`).
+4. **«إشعارات العُهد» off = nobody is told** (sender, receiver, tenant); the move is just written.
+   Same synced key `ohda_notify_trustee`, field renamed `notify`.
+
+**Watcher control** (asked after the test):
+- Migration **032**: `users.ohda_enabled` (default 0) + `ohda_entries.deleted_at` (tombstone).
+- `/me` → `ohda_enabled`; the app shows the Settings switch and the 👛 section only when allowed
+  (`ohdaAllowed` in auth; the developer's own number always). ⚠️ Accounts that already turned it on
+  lose it until switched on in the Watcher.
+- Admin: `POST /users/:id/ohda` (switch), `GET /users/:id/ohda` (people + live moves),
+  `DELETE /users/:id/ohda/:eid` (a move + its ledger entry; a loan/repay takes its whole batch),
+  `POST /users/:id/ohda/wipe` (code + number typed back: all moves, the ohda contacts' entries, the
+  contacts; grocery book untouched). All behind a fresh authenticator code.
+- Pull carries `deleted_at` on ohda rows; the phone deletes its copy (`applyServerOhda(e, deleted)`).
+- Watcher: account sheet → «قسم العُهد 👛» switch + «عرض العُهد وحذف بياناتها» → `pages/Ohda.tsx`
+  (standings, moves with 🗑️, people, «مسح كل بيانات العُهد»).
+- Tests: `admin.ohda.test.ts` (5). Server 266/266, app 185/185.
+- Deploy: 032 as root → pull + build + restart → Watcher APK → app APK. Then switch it on for your account.

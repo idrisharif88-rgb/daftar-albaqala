@@ -80,6 +80,8 @@ export interface Account {
   drive_backup: boolean;
   /** The point-of-sale section — switched on per account by the owner. */
   pos_enabled: boolean;
+  /** «العُهد» (Phase 50.1, 032). Absent from an older server. */
+  ohda_enabled?: boolean;
   /** POS staff accounts (cashier / adder / admin) — switched on per account by the owner. */
   pos_staff_enabled?: boolean;
   /** POS notes — switched on per account by the owner. */
@@ -201,6 +203,14 @@ export function setDriveBackup(id: string, enabled: boolean, code: string): Prom
 
 export function setPosAccess(id: string, enabled: boolean, code: string): Promise<unknown> {
   return request(`/admin/users/${encodeURIComponent(id)}/pos`, {
+    method: 'POST',
+    body: JSON.stringify({ enabled, code }),
+  });
+}
+
+/** «العُهد» on/off for one shop. Off: the shop sees neither the section nor its switch. Data stays. */
+export function setOhdaAccess(id: string, enabled: boolean, code: string): Promise<unknown> {
+  return request(`/admin/users/${encodeURIComponent(id)}/ohda`, {
     method: 'POST',
     body: JSON.stringify({ enabled, code }),
   });
@@ -451,4 +461,23 @@ export function listErrors(days: number): Promise<{ days: number; groups: ErrorG
 /** Clears the whole log; needs an authenticator code. */
 export function clearErrors(code: string): Promise<unknown> {
   return request('/admin/errors', { method: 'DELETE', body: JSON.stringify({ code }) });
+}
+
+/** «العُهد» (Phase 50.1): one shop's custody book. Amounts in major units. */
+export interface OhdaPerson { id: string; name: string; phone: string; role: 'trustee' | 'recipient' | 'tenant' }
+export interface OhdaEntry {
+  id: string; kind: 'transfer' | 'rent' | 'payout' | 'loan' | 'repay';
+  trustee_id: string; counterpart_id: string | null; transaction_id: string | null; on_order: boolean | null;
+  amount: number; currency: string; batch_id: string | null; note: string | null; created_at: string;
+}
+export function getOhda(userId: string): Promise<{ account: { id: string; phone: string }; people: OhdaPerson[]; entries: OhdaEntry[] }> {
+  return request(`${u(userId)}/ohda`);
+}
+/** Delete one move (a loan / repay takes its whole split with it). */
+export function deleteOhdaEntry(userId: string, entryId: string, code: string): Promise<unknown> {
+  return request(`${u(userId)}/ohda/${encodeURIComponent(entryId)}`, { method: 'DELETE', body: JSON.stringify({ code }) });
+}
+/** Clear the whole custody book of one shop. The server checks `confirmPhone`. */
+export function wipeOhda(userId: string, confirmPhone: string, code: string): Promise<{ entries: number; transactions: number; people: number }> {
+  return request(`${u(userId)}/ohda/wipe`, { method: 'POST', body: JSON.stringify({ confirm_phone: confirmPhone, code }) });
 }

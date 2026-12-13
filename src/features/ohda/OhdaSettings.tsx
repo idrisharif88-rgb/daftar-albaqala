@@ -26,15 +26,15 @@ const OhdaSettings: React.FC = () => {
         </IonItem>
         {prefs.enabled && (
           <IonItem>
-            <IonToggle checked={prefs.notifyTrustee} onIonChange={(e) => void toggle('notifyTrustee', e.detail.checked)}>
-              إشعار صاحب العهدة بكل حركة
+            <IonToggle checked={prefs.notify} onIonChange={(e) => void toggle('notify', e.detail.checked)}>
+              إشعارات العُهد
             </IonToggle>
           </IonItem>
         )}
       </IonList>
       <IonNote color="medium" className="ion-padding-start">
         <IonText>
-          أموال يتركها أصحابها عندك لتصرفها على من يسمّونهم. يظهر القسم في الشريط السفلي عند تفعيله.
+          أموال يتركها أصحابها عندك لتصرفها على من يسمّونهم. يظهر القسم في الشريط السفلي عند تفعيله. عند إيقاف «إشعارات العُهد» تُسجَّل الحركات دون إشعار لأحد.
         </IonText>
       </IonNote>
     </>

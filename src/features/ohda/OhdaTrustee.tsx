@@ -12,10 +12,11 @@ import { runSync } from '../../data/sync';
 import { getSettings, messageSender } from '../../data/settings';
 import type { Customer } from '../../data/customers';
 import { useContactNotifier } from '../../lib/useContactNotifier';
+import { getPhone } from '../../lib/storage';
 import { arabicDate } from '../club/messages';
 import { trusteeView, type TrusteeView } from './math';
 import {
-  getPerson, listPeople, recordIn, recordPayout, trusteeFunds, trusteeHistory, type OhdaLine,
+  ensureSelfRecipient, getPerson, listPeople, recordIn, recordPayout, trusteeFunds, trusteeHistory, type OhdaLine,
 } from './ohda';
 import { inNotice, localDay, payoutNotice, payoutReceipt, rentReceipt } from './messages';
 import { getOhdaPrefs } from './prefs';
@@ -29,6 +30,10 @@ import PersonSheet from './PersonSheet';
 
 type Sheet = 'payout' | 'in' | null;
 
+/** The receivers list's «أنا» before the shop owner's own row exists. */
+const SELF = '__self__';
+const digits = (p: string) => p.replace(/[^\d+]/g, '');
+
 const KIND_AR: Record<OhdaLine['kind'], string> = {
   transfer: 'حوالة', rent: 'إيجار', payout: 'صرف', loan: 'سلفة للمتجر', repay: 'سداد سلفة',
 };
@@ -37,6 +42,8 @@ const OhdaTrustee: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const [presentToast] = useIonToast();
   const notifyContact = useContactNotifier();
+  // The signed-in owner's number (kept by the session; `user` is empty after a restart).
+  const ownerPhone = digits(getPhone() ?? '');
   const secondNotice = useSecondNotice();
   const [person, setPerson] = useState<Customer | null>(null);
   const [views, setViews] = useState<{ currency: CurrencyCode; v: TrusteeView; held: number }[]>([]);
@@ -78,34 +85,52 @@ const OhdaTrustee: React.FC = () => {
   };
   const heldNow = (c: CurrencyCode) => views.find((x) => x.currency === c)?.held ?? 0;
 
+  // The shop owner's own receiver row, if he has taken money before.
+  const selfRow = ownerPhone ? recipients.find((r) => digits(r.phone) === ownerPhone) ?? null : null;
+
   const save = async () => {
     if (!person || busy) return;
     const minor = amount.trim() ? toMinor(Number(amount)) : 0;
     if (!(minor > 0)) { setErr('أدخل مبلغاً صحيحاً'); return; }
+    const toSelf = sheet === 'payout' && (otherId === SELF || (!!selfRow && otherId === selfRow.id));
     const needsOther = sheet === 'payout' || inKind === 'rent';
     const other = [...recipients, ...tenants].find((x) => x.id === otherId) ?? null;
-    if (needsOther && !other) { setErr(sheet === 'payout' ? 'اختر المستلم' : 'اختر المستأجر'); return; }
+    if (needsOther && !toSelf && !other) { setErr(sheet === 'payout' ? 'اختر المستلم' : 'اختر المستأجر'); return; }
     setBusy(true);
     setErr(null);
     try {
       const [settings, prefs] = await Promise.all([getSettings(), getOhdaPrefs()]);
       const shop = messageSender(settings);
       const day = localDay();
-      let recorded: boolean;
-      if (sheet === 'payout' && other) {
+      // «إشعارات العُهد» off → the move is written and nobody is told.
+      const tell = prefs.notify;
+      const forTrustee = `إشعار إلى ${person.name} (صاحب العهدة)`;
+      let recorded = true;
+      if (sheet === 'payout') {
         const heldAfter = heldNow(currency) - minor;
-        // Proof to the receiver; the payout is written only if it goes out.
-        recorded = await notifyContact({
-          customerId: other.id, type: 'debt', amount: minor, currency, note: '',
-          commit: async () => {
-            await recordPayout({ trusteeId: id, recipientId: other.id, recipientName: other.name, amount: minor, currency, onOrder, note });
-          },
-          compose: () => payoutReceipt({ shop, trusteeName: person.name, amount: minor, currency, day }),
+        const to = toSelf ? await ensureSelfRecipient(ownerPhone) : other!;
+        const commit = async () => {
+          await recordPayout({ trusteeId: id, recipientId: to.id, recipientName: to.name, amount: minor, currency, onOrder, note });
+        };
+        const toTrustee = payoutNotice({
+          shop, recipientName: to.name, amount: minor, currency, onOrder, heldAfter, toShop: toSelf, day,
         });
-        if (recorded && prefs.notifyTrustee) {
-          await secondNotice(person.phone, 'إشعار صاحب العهدة', payoutNotice({
-            shop, recipientName: other.name, amount: minor, currency, onOrder, heldAfter, day,
-          }));
+        if (!tell) {
+          await commit();
+        } else if (toSelf) {
+          // No receipt to himself: only the sender is told, and the move hangs on it.
+          recorded = await notifyContact({
+            customerId: id, type: 'debt', amount: minor, currency, note: '', commit,
+            compose: () => toTrustee, header: forTrustee,
+          });
+        } else {
+          // Proof to the receiver first; the payout is written only if it goes out.
+          recorded = await notifyContact({
+            customerId: to.id, type: 'debt', amount: minor, currency, note: '', commit,
+            compose: () => payoutReceipt({ shop, trusteeName: person.name, amount: minor, currency, day }),
+            header: `إشعار إلى ${to.name} (المستلم)`,
+          });
+          if (recorded) await secondNotice(person.phone, forTrustee, toTrustee);
         }
       } else {
         const heldAfter = heldNow(currency) + minor;
@@ -113,19 +138,20 @@ const OhdaTrustee: React.FC = () => {
           await recordIn({ trusteeId: id, kind: inKind, amount: minor, currency, tenantId: other?.id ?? null, tenantName: other?.name ?? null, note });
         };
         const toTrustee = inNotice({ shop, kind: inKind, tenantName: other?.name, amount: minor, currency, heldAfter, day });
-        if (inKind === 'rent' && other) {
+        if (!tell) {
+          await commit();
+        } else if (inKind === 'rent' && other) {
           recorded = await notifyContact({
             customerId: other.id, type: 'payment', amount: minor, currency, note: '', commit,
             compose: () => rentReceipt({ shop, amount: minor, currency, day }),
+            header: `إشعار إلى ${other.name} (المستأجر)`,
           });
-          if (recorded && prefs.notifyTrustee) await secondNotice(person.phone, 'إشعار صاحب العهدة', toTrustee);
-        } else if (prefs.notifyTrustee) {
-          recorded = await notifyContact({
-            customerId: id, type: 'payment', amount: minor, currency, note: '', commit, compose: () => toTrustee,
-          });
+          if (recorded) await secondNotice(person.phone, forTrustee, toTrustee);
         } else {
-          await commit();
-          recorded = true;
+          recorded = await notifyContact({
+            customerId: id, type: 'payment', amount: minor, currency, note: '', commit,
+            compose: () => toTrustee, header: forTrustee,
+          });
         }
       }
       if (!recorded) return; // the notice was cancelled — nothing recorded
@@ -140,7 +166,13 @@ const OhdaTrustee: React.FC = () => {
     }
   };
 
-  const options = sheet === 'payout' ? recipients : tenants;
+  // Payouts: «أنا» first (the owner taking money himself), then the receivers.
+  const options = sheet === 'payout'
+    ? [
+      ...(ownerPhone ? [{ id: selfRow?.id ?? SELF, name: 'أنا (صاحب المحل)' }] : []),
+      ...recipients.filter((r) => r.id !== selfRow?.id),
+    ]
+    : tenants;
   const lineDate = (iso: string) => arabicDate(localDay(new Date(iso)));
   const sign = (k: OhdaLine['kind']) => (k === 'payout' ? '−' : k === 'transfer' || k === 'rent' ? '+' : '');
 

@@ -9,7 +9,7 @@ import {
 } from 'ionicons/icons';
 import { chatOnWhatsApp, ACTIVATION_INVITE, type CodeKind } from '../lib/verification';
 import {
-  Account, ApiError, Status, listAccounts, setAccountStatus, setContractorStatus, setDriveBackup, setPosAccess, setPosStaffAccess, setPosNotesAccess, setPosReportAccess, requestSync, setMultiDevice,
+  Account, ApiError, Status, listAccounts, setAccountStatus, setContractorStatus, setDriveBackup, setPosAccess, setOhdaAccess, setPosStaffAccess, setPosNotesAccess, setPosReportAccess, requestSync, setMultiDevice,
   deleteAccount, setStoreName, setPassword, issueVerificationCode, issueResetCode, VerificationCode, setActivation, setLogo, setAccountType,
 } from '../lib/api';
 import VerificationModal from '../components/VerificationModal';
@@ -315,6 +315,35 @@ const Accounts: React.FC = () => {
                 if (code) {
                   void run(a, () => setPosAccess(a.id, enabling, code),
                     enabling ? 'تم تفعيل نقطة البيع' : 'تم إيقاف نقطة البيع');
+                }
+              });
+            }, 350);
+          },
+        },
+      ],
+    });
+  };
+
+  // «العُهد» (Phase 50.1): same gate — confirm, then a fresh code.
+  const changeOhda = (a: Account) => {
+    const who = a.store_name || a.phone;
+    const enabling = !a.ohda_enabled;
+    presentAlert({
+      header: 'قسم العُهد',
+      message: enabling
+        ? `تفعيل قسم العُهد لـ«${who}»؟`
+        : `إيقاف قسم العُهد لـ«${who}»؟ يختفي القسم من تطبيقه، والبيانات تبقى.`,
+      buttons: [
+        { text: 'رجوع', role: 'cancel' },
+        {
+          text: enabling ? 'تفعيل' : 'إيقاف',
+          role: enabling ? 'confirm' : 'destructive',
+          handler: () => {
+            setTimeout(() => {
+              void ask('قسم العُهد').then((code) => {
+                if (code) {
+                  void run(a, () => setOhdaAccess(a.id, enabling, code),
+                    enabling ? 'تم تفعيل قسم العُهد' : 'تم إيقاف قسم العُهد');
                 }
               });
             }, 350);
@@ -906,6 +935,14 @@ const Accounts: React.FC = () => {
                 <IonLabel>عرض تقارير الموظفين</IonLabel>
               </IonItem>
             )}
+
+            <IonItem button detail onClick={() => pick(changeOhda)}>
+              <IonLabel>قسم العُهد 👛</IonLabel>
+              <IonNote slot="end">{managed.ohda_enabled ? 'مفعّل' : 'متوقف'}</IonNote>
+            </IonItem>
+            <IonItem button detail onClick={() => { const id = managed.id; setManageId(null); setTimeout(() => router.push(`/accounts/${id}/ohda`), 350); }}>
+              <IonLabel>عرض العُهد وحذف بياناتها</IonLabel>
+            </IonItem>
 
             <IonListHeader><IonLabel>الحساب</IonLabel></IonListHeader>
             <IonItem button detail onClick={() => pick(changeType)}>

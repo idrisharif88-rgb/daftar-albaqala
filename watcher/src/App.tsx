@@ -7,6 +7,7 @@ import Accounts from './pages/Accounts';
 import Book from './pages/Book';
 import Contact from './pages/Contact';
 import StaffReports from './pages/StaffReports';
+import Ohda from './pages/Ohda';
 import ShopNotes from './pages/ShopNotes';
 import ErrorLog from './pages/ErrorLog';
 
@@ -45,6 +46,9 @@ const Routes: React.FC = () => {
       </Route>
       <Route exact path="/accounts/:id/staff">
         {authed ? <StaffReports /> : <Redirect to="/login" />}
+      </Route>
+      <Route exact path="/accounts/:id/ohda">
+        {authed ? <Ohda /> : <Redirect to="/login" />}
       </Route>
       <Route exact path="/accounts/:id/customers/:cid">
         {authed ? <Contact /> : <Redirect to="/login" />}
