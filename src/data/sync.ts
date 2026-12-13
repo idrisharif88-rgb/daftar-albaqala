@@ -452,7 +452,7 @@ async function doSync(): Promise<SyncOutcome> {
           amount: toMinor(Number(o.amount)),
           currency: isCurrencyCode(o.currency) ? o.currency : BASE_CURRENCY,
           batch_id: o.batch_id ?? null, note: o.note ?? null, created_at: o.created_at,
-        });
+        }, !!o.deleted_at);
       }
       // The server sends the whole settings set on every page — outside the
       // delta cursor — so this merges the same handful of keys more than once

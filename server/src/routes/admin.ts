@@ -94,7 +94,7 @@ router.get(
               (SELECT NULLIF(s.value, '') FROM user_settings s
                  WHERE s.user_id = u.id AND s.\`key\` = 'contractor_store_name') AS contractor_store_name,
               u.plan,
-              u.subscription_status, u.subscription_expires_at, u.drive_backup, u.pos_enabled, u.pos_staff_enabled,
+              u.subscription_status, u.subscription_expires_at, u.drive_backup, u.pos_enabled, u.ohda_enabled, u.pos_staff_enabled,
               u.contractor_status, u.sync_consent, u.pos_notes_enabled, u.pos_report_enabled, u.multi_device, u.phone_verified_at, u.activated_at, u.brand_logo_at, u.brand_intro_at, u.account_type, u.reset_requested_at, u.created_at,
               (SELECT COUNT(*) FROM customers c
                  WHERE c.user_id = u.id AND c.deleted_at IS NULL) AS customers_count,
@@ -116,6 +116,7 @@ router.get(
       transactions_count: Number(r.transactions_count),
       drive_backup: Number(r.drive_backup) === 1,
       pos_enabled: Number(r.pos_enabled) === 1,
+      ohda_enabled: Number(r.ohda_enabled) === 1,
       pos_staff_enabled: Number(r.pos_staff_enabled) === 1,
       pos_notes_enabled: Number(r.pos_notes_enabled) === 1,
       pos_report_enabled: Number(r.pos_report_enabled) === 1,
@@ -199,6 +200,29 @@ router.post(
       return res.status(404).json({ error: 'user not found' });
     }
     return res.json({ id: req.params.id, pos_enabled: enabled });
+  })
+);
+
+// POST /admin/users/:id/ohda  { code, enabled: boolean }
+// «العُهد» (Phase 50.1) is switched on per account by the developer. Off, the
+// shop app hides the section and its Settings switch (GET /me → ohda_enabled).
+// The data stays: switching it back on shows it again.
+router.post(
+  '/users/:id/ohda',
+  requireAdminCode,
+  asyncHandler(async (req, res) => {
+    const enabled = req.body?.enabled;
+    if (typeof enabled !== 'boolean') {
+      return res.status(400).json({ error: 'enabled must be true or false' });
+    }
+    const [result] = await pool.query(
+      'UPDATE users SET ohda_enabled = ?, updated_at = UTC_TIMESTAMP() WHERE id = ?',
+      [enabled ? 1 : 0, req.params.id]
+    );
+    if ((result as { affectedRows: number }).affectedRows === 0) {
+      return res.status(404).json({ error: 'user not found' });
+    }
+    return res.json({ id: req.params.id, ohda_enabled: enabled });
   })
 );
 
@@ -898,6 +922,132 @@ router.delete(
       return res.status(404).json({ error: 'transaction not found' });
     }
     return res.json({ id: req.params.tid, deleted: true });
+  })
+);
+
+// ---- «العُهد» (Phase 50.1): look at an account's custody book, and clear
+// test data. Deletes are tombstones (032) so the phones drop them on their
+// next sync; every change needs a fresh authenticator code.
+const OHDA_ROLES = ['trustee', 'recipient', 'tenant'];
+
+// GET /admin/users/:id/ohda → { account, people, entries } — live rows only.
+router.get(
+  '/users/:id/ohda',
+  asyncHandler(async (req, res) => {
+    const account = await findAccount(req.params.id);
+    if (!account) return res.status(404).json({ error: 'user not found' });
+    const [people] = await pool.query(
+      `SELECT id, name, phone, role FROM customers
+        WHERE user_id = ? AND deleted_at IS NULL AND role IN (?)
+        ORDER BY role, name`,
+      [req.params.id, OHDA_ROLES],
+    );
+    const [entries] = await pool.query(
+      `SELECT o.id, o.kind, o.trustee_id, o.counterpart_id, o.transaction_id, o.on_order,
+              o.amount, o.currency, o.batch_id, o.note, o.created_at
+         FROM ohda_entries o
+         LEFT JOIN transactions t ON t.id = o.transaction_id AND t.user_id = o.user_id
+        WHERE o.user_id = ? AND o.deleted_at IS NULL
+          AND (o.transaction_id IS NULL OR t.deleted_at IS NULL)
+        ORDER BY o.created_at DESC, o.id
+        LIMIT 1000`,
+      [req.params.id],
+    );
+    return res.json({
+      account: { id: req.params.id, phone: String(account.phone) },
+      people,
+      entries: (entries as Array<Record<string, unknown>>).map((e) => ({
+        ...e,
+        amount: Number(e.amount),
+        on_order: e.on_order == null ? null : Number(e.on_order) === 1,
+      })),
+    });
+  })
+);
+
+// DELETE /admin/users/:id/ohda/:eid  { code }
+// One move. Its ledger entry goes with it; a loan / repay goes with its whole
+// batch (one split across the senders — half a split would be a wrong book).
+router.delete(
+  '/users/:id/ohda/:eid',
+  requireAdminCode,
+  asyncHandler(async (req, res) => {
+    const [rows] = await pool.query(
+      'SELECT id, transaction_id, batch_id FROM ohda_entries WHERE id = ? AND user_id = ? AND deleted_at IS NULL',
+      [req.params.eid, req.params.id],
+    );
+    const entry = (rows as Array<{ id: string; transaction_id: string | null; batch_id: string | null }>)[0];
+    if (!entry) return res.status(404).json({ error: 'entry not found' });
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const [r] = entry.batch_id
+        ? await conn.query(
+          'UPDATE ohda_entries SET deleted_at = UTC_TIMESTAMP() WHERE user_id = ? AND batch_id = ? AND deleted_at IS NULL',
+          [req.params.id, entry.batch_id],
+        )
+        : await conn.query(
+          'UPDATE ohda_entries SET deleted_at = UTC_TIMESTAMP() WHERE user_id = ? AND id = ?',
+          [req.params.id, entry.id],
+        );
+      if (entry.transaction_id) {
+        await conn.query(
+          'UPDATE transactions SET deleted_at = UTC_TIMESTAMP() WHERE id = ? AND user_id = ? AND deleted_at IS NULL',
+          [entry.transaction_id, req.params.id],
+        );
+      }
+      await conn.commit();
+      return res.json({ id: entry.id, deleted: (r as { affectedRows: number }).affectedRows });
+    } catch (err) {
+      await conn.rollback();
+      throw err;
+    } finally {
+      conn.release();
+    }
+  })
+);
+
+// POST /admin/users/:id/ohda/wipe  { code, confirm_phone }
+// Clear the whole custody book: every move, the ledger entries of the ohda
+// contacts, and the contacts themselves (senders, receivers, tenants). The
+// grocery book is untouched. The account's number must be typed back, as for
+// deleting an account.
+router.post(
+  '/users/:id/ohda/wipe',
+  requireAdminCode,
+  asyncHandler(async (req, res) => {
+    const account = await findAccount(req.params.id);
+    if (!account) return res.status(404).json({ error: 'user not found' });
+    if (normalizePhone(req.body?.confirm_phone) !== String(account.phone)) {
+      return res.status(400).json({ error: 'confirm_phone does not match this account' });
+    }
+    const uid = req.params.id;
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const [e] = await conn.query(
+        'UPDATE ohda_entries SET deleted_at = UTC_TIMESTAMP() WHERE user_id = ? AND deleted_at IS NULL', [uid],
+      );
+      const [t] = await conn.query(
+        `UPDATE transactions t JOIN customers c ON c.id = t.customer_id AND c.user_id = t.user_id
+            SET t.deleted_at = UTC_TIMESTAMP()
+          WHERE t.user_id = ? AND t.deleted_at IS NULL AND c.role IN (?)`,
+        [uid, OHDA_ROLES],
+      );
+      const [c] = await conn.query(
+        `UPDATE customers SET deleted_at = UTC_TIMESTAMP(), updated_at = UTC_TIMESTAMP()
+          WHERE user_id = ? AND deleted_at IS NULL AND role IN (?)`,
+        [uid, OHDA_ROLES],
+      );
+      await conn.commit();
+      const n = (x: unknown) => (x as { affectedRows: number }).affectedRows;
+      return res.json({ entries: n(e), transactions: n(t), people: n(c) });
+    } catch (err) {
+      await conn.rollback();
+      throw err;
+    } finally {
+      conn.release();
+    }
   })
 );
 

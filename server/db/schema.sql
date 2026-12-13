@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS users (
   subscription_expires_at  DATETIME        NULL,
   drive_backup             TINYINT(1)      NOT NULL DEFAULT 0,       -- نسخ Google Drive: يمنحه المالك (008)
   pos_enabled              TINYINT(1)      NOT NULL DEFAULT 0,       -- قسم نقطة البيع: يمنحه المالك (011)
+  ohda_enabled             TINYINT(1)      NOT NULL DEFAULT 0,       -- قسم العُهد: يمنحه المطوّر من المراقب (032)
   pos_staff_enabled        TINYINT(1)      NOT NULL DEFAULT 0,       -- حسابات الموظفين: يفعّلها المطوّر (015)
   contractor_status        VARCHAR(16)     NOT NULL DEFAULT 'none',  -- تفعيل «دفتر المقاول» (010)
   sync_consent             ENUM('none','pending','approved','rejected') NOT NULL DEFAULT 'none', -- موافقة صاحب الدفتر على المزامنة (016)
@@ -235,6 +236,7 @@ CREATE TABLE IF NOT EXISTS ohda_entries (
   batch_id        CHAR(36)      NULL,
   note            VARCHAR(255)  NULL,
   created_at      DATETIME      NOT NULL,
+  deleted_at      DATETIME      NULL,                -- حذف من المراقب (032)
 
   server_updated_at DATETIME(3) NOT NULL
     DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),

@@ -152,6 +152,7 @@ before changing a feature.** After each phase: full write-up → HISTORY.md, one
 - 48: new accounts locked (`AccountLock`) until number verified + activated (replaces 2026-11-20's «book works before verification»).
 - 49: security pass — password rule (8+, digit, symbol), sign-up hides taken numbers (202 + code → `/auth/register/confirm`), `token_version` (migration **030**), sliding 30-day tokens (`X-Renewed-Token`), security headers.
 - 50: «العُهد» custody/hawala section (`src/features/ohda/`): trustee / recipient / tenant, payouts, rent, pro-rata pool loans, «عليه لي» / «عليّ له». Migration **031**, local v17, cursor v5; web SMS via `sms:` link.
+- 50.1: ohda test notes fixed (pro messages, «أنا» receiver, notice titles, notices off = nobody); Watcher switch per account + view / delete / wipe ohda data. Migration **032**.
 
 ## ⚠️ Rules that still bite (details in HISTORY.md)
 - **Never re-add** `SEND_SMS` (except the `direct` build type, never shipped to Play),
@@ -159,7 +160,7 @@ before changing a feature.** After each phase: full write-up → HISTORY.md, one
   Check the **merged** manifest (rebuild first — stale merged manifests lie).
 - **Hand-written SQL on `customers`** MUST set `updated_at=UTC_TIMESTAMP()` or phones discard it.
 - **Local schema:** add columns only via `src/data/migrations.ts` (`PRAGMA user_version`), never `schema.ts`.
-  Server DDL = `server/db/migrations/NNN_*.sql`, run as **root** (latest: **031**); deploy server
+  Server DDL = `server/db/migrations/NNN_*.sql`, run as **root** (latest: **032**); deploy server
   before the app. Update `schema.sql` too.
 - **SQLite on Android:** multi-statement `execSQL` splits on `";\n"` — one statement per line.
 - **Account switch wipe** (`src/data/owner.ts`) must include every new local table.

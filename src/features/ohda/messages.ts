@@ -24,13 +24,13 @@ export const localDay = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth
 
 /**
  * The sender's standing after a move, from his side:
- *   held > 0  → «المتبقي من عهدتك»
+ *   held > 0  → «الرصيد المتبقي في عهدتك»
  *   held < 0  → he was paid beyond his money: «عليك لنا … (ملتزم بالسداد)»
  */
 export function standingLine(heldAfter: number, currency: CurrencyCode): string {
-  if (heldAfter > 0) return `المتبقي من عهدتك: ${formatAmountFull(heldAfter, currency)}`;
+  if (heldAfter > 0) return `الرصيد المتبقي في عهدتك: ${formatAmountFull(heldAfter, currency)}`;
   if (heldAfter < 0) return `عليك لنا: ${formatAmountFull(-heldAfter, currency)} (ملتزم بالسداد)`;
-  return 'انتهت عهدتك ✅';
+  return 'الرصيد: انتهت عهدتك ✅';
 }
 
 /** Proof for the receiver: what he got, from whose عهدة. */
@@ -39,21 +39,27 @@ export function payoutReceipt(o: {
 }): Messages {
   return pack([
     head('🧾', o.shop),
-    `استلمت ${formatAmountFull(o.amount, o.currency)} ✅`,
+    'إيصال استلام',
+    `استلمتَ مبلغ ${formatAmountFull(o.amount, o.currency)} ✅`,
     `من عهدة: ${o.trusteeName}`,
     `التاريخ: ${arabicDate(o.day ?? localDay())}`,
   ]);
 }
 
-/** The sender is told of a payout from his money. */
+/**
+ * The sender is told of a payout from his money. `toShop`: the shop owner
+ * took it himself — a loan from this sender, named as such.
+ */
 export function payoutNotice(o: {
   shop: string; recipientName: string; amount: number; currency: CurrencyCode; onOrder: boolean;
-  heldAfter: number; day?: string;
+  heldAfter: number; toShop?: boolean; day?: string;
 }): Messages {
   return pack([
     head('💸', o.shop),
-    `صُرف من عهدتك ${formatAmountFull(o.amount, o.currency)}`,
-    `إلى: ${o.recipientName} (${o.onOrder ? 'بتعليماتك' : 'بطلب المستلم'})`,
+    'إشعار صرف من عهدتك',
+    `المبلغ: ${formatAmountFull(o.amount, o.currency)}`,
+    o.toShop ? 'المستلم: صاحب المحل (سلفة)' : `المستلم: ${o.recipientName}`,
+    `بناءً على: ${o.onOrder ? 'تعليماتك' : 'طلب المستلم'}`,
     `التاريخ: ${arabicDate(o.day ?? localDay())}`,
     '',
     standingLine(o.heldAfter, o.currency),
@@ -68,7 +74,9 @@ export function inNotice(o: {
   const what = o.kind === 'rent' ? `إيجار${o.tenantName ? ` من ${o.tenantName}` : ''}` : 'حوالة';
   return pack([
     head('📥', o.shop),
-    `أُضيف إلى عهدتك ${formatAmountFull(o.amount, o.currency)} (${what})`,
+    'إشعار إيداع في عهدتك',
+    `المبلغ: ${formatAmountFull(o.amount, o.currency)}`,
+    `البيان: ${what}`,
     `التاريخ: ${arabicDate(o.day ?? localDay())}`,
     '',
     standingLine(o.heldAfter, o.currency),
@@ -79,7 +87,9 @@ export function inNotice(o: {
 export function rentReceipt(o: { shop: string; amount: number; currency: CurrencyCode; day?: string }): Messages {
   return pack([
     head('🏠', o.shop),
-    `استلمنا منك إيجار ${formatAmountFull(o.amount, o.currency)} ✅`,
+    'إيصال استلام إيجار',
+    `استلمنا منكم مبلغ ${formatAmountFull(o.amount, o.currency)} ✅`,
     `التاريخ: ${arabicDate(o.day ?? localDay())}`,
+    'شكراً لكم.',
   ]);
 }

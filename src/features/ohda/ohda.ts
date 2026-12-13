@@ -104,6 +104,26 @@ export async function createPerson(role: OhdaRole, input: { name: string; phone:
   return id;
 }
 
+/** The name the shop owner goes by in his own receivers list («أنا»). */
+export const SELF_NAME = 'أنا';
+
+/**
+ * The shop owner as a receiver: he takes money from one sender's عهدة for
+ * himself. Kept as an ordinary recipient row (his own number) so the payout
+ * syncs and archives like any other; created on first use.
+ */
+export async function ensureSelfRecipient(ownerPhone: string): Promise<{ id: string; name: string }> {
+  const phone = ownerPhone.replace(/[^\d+]/g, '');
+  const db = await getDB();
+  const found = await db.query(
+    `SELECT id, name FROM customers WHERE role = 'recipient' AND deleted_at IS NULL AND phone = ? LIMIT 1`, [phone],
+  );
+  const row = (found.values ?? [])[0] as { id: string; name: string } | undefined;
+  if (row) return row;
+  const id = await createPerson('recipient', { name: SELF_NAME, phone, note: 'صاحب المحل' });
+  return { id, name: SELF_NAME };
+}
+
 // ---- Funds ----
 
 /**
@@ -314,8 +334,13 @@ export async function markOhdaSynced(ids: string[]): Promise<void> {
 }
 
 /** Apply a pulled row: append-only, so insert if new and never overwrite. */
-export async function applyServerOhda(e: OhdaEntry): Promise<void> {
+export async function applyServerOhda(e: OhdaEntry, deleted = false): Promise<void> {
   const db = await getDB();
+  // Deleted in the Watcher (032): the phone drops its copy too.
+  if (deleted) {
+    await db.run('DELETE FROM ohda_entries WHERE id = ?', [e.id]);
+    return;
+  }
   await db.run(
     `INSERT OR IGNORE INTO ohda_entries (${COLS}, synced) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
     [e.id, e.kind, e.trustee_id, e.counterpart_id, e.transaction_id,

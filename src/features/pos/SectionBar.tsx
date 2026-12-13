@@ -39,9 +39,9 @@ export function usePosAccess(): boolean {
 const SectionBar: React.FC = () => {
   const posAllowed = usePosAccess();
   const ohdaOn = useOhdaEnabled();
-  const { staff, isClub } = useAuth();
+  const { staff, isClub, ohdaAllowed } = useAuth();
   const { pathname } = useLocation();
-  const ohda = ohdaOn && !isClub;
+  const ohda = ohdaOn && ohdaAllowed && !isClub;
   if (staff || (!posAllowed && !ohda)) return null;
   const inPos = pathname.startsWith('/pos');
   const inOhda = pathname.startsWith('/ohda');
