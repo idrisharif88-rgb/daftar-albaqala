@@ -41,10 +41,14 @@ export interface NoticeInfo {
 
 // Normalize a stored local number to full international digits for wa.me, e.g.
 // "07XXXXXXXX" / "7XXXXXXXX" -> "9677XXXXXXXX". Strips spaces/-/+ and a 00 or 0
-// trunk prefix; leaves an already-967 number alone.
+// trunk prefix; leaves an already-967 number alone. A number written in
+// international form («+254…» / «00252…») is kept as it is: «العُهد» (Phase 50)
+// pays receivers in Kenya and Somalia, whose numbers must not gain Yemen's code.
 export function toIntlDigits(phone: string): string {
-  let d = phone.replace(/[^\d]/g, '');
-  if (d.startsWith('00')) d = d.slice(2);
+  const raw = phone.trim();
+  let d = raw.replace(/[^\d]/g, '');
+  if (raw.startsWith('+')) return d;
+  if (d.startsWith('00')) return d.slice(2);
   if (d.startsWith(YEMEN_CC)) return d;
   if (d.startsWith('0')) d = d.slice(1);
   return YEMEN_CC + d;
@@ -585,7 +589,9 @@ export async function openWhatsApp(phone: string, message: string): Promise<bool
 }
 
 export async function smsAvailable(): Promise<boolean> {
-  if (!isAndroid()) return false; // no SMS from a browser
+  // In a browser (the iPhone web app) an «sms:» link opens Messages with the
+  // number and the text filled in; the person taps Send.
+  if (!isAndroid()) return true;
   try {
     return (await Outbound.canOpenSms()).available;
   } catch {
@@ -615,9 +621,20 @@ export async function smsAvailable(): Promise<boolean> {
  * the same idea as `daftar_user` having DML but not DDL on the droplet: hold
  * what the job needs, and no more.
  */
+/** The «sms:» link for a browser. «?&body=» is the form both iOS and Android
+ *  Messages read; the number goes in international form with its «+». */
+export function smsUrl(phone: string, message: string): string {
+  return `sms:+${toIntlDigits(phone)}?&body=${encodeURIComponent(message)}`;
+}
+
 export async function openSms(phone: string, message: string): Promise<boolean> {
   expectReturn(); // the lock must not greet the owner on the way back
-  if (!isAndroid()) return false;
+  if (!isAndroid()) {
+    // Same-window navigation: a Home Screen web app on iPhone blocks
+    // window.open to a non-web scheme, but follows a link.
+    window.location.href = smsUrl(phone, message);
+    return true;
+  }
   try {
     return (await Outbound.openSms({ phone: toIntlDigits(phone), text: message })).opened;
   } catch {

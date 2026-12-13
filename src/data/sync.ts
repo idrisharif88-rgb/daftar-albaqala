@@ -22,11 +22,14 @@ import {
 import {
   syncPush, syncPull, pullAttachments, ApiError,
   type PushCustomer, type PushTransaction, type PushItem, type PushItemGroup, type PushClubSub,
-  type TableAck,
+  type PushOhdaEntry, type TableAck,
 } from '../lib/api';
 import {
   getDirtySubscriptions, markSubscriptionsSynced, applyServerSubscription, type WireClubSub,
 } from '../features/club/subscriptions';
+import {
+  getDirtyOhda, markOhdaSynced, applyServerOhda, type WireOhdaEntry,
+} from '../features/ohda/ohda';
 import { setAccountActive } from './account';
 import { getLocalSettings, applyServerSettings, type SettingRow } from './settingsSync';
 import { logError } from '../lib/errorLog';
@@ -223,11 +226,12 @@ async function pushChunks<T>(
     items?: PushItem[];
     item_groups?: PushItemGroup[];
     club_subscriptions?: PushClubSub[];
+    ohda_entries?: PushOhdaEntry[];
     settings?: SettingRow[];
   },
   pick: (result: {
     customers: TableAck; transactions: TableAck; items?: TableAck;
-    item_groups?: TableAck; club_subscriptions?: TableAck;
+    item_groups?: TableAck; club_subscriptions?: TableAck; ohda_entries?: TableAck;
   }) => TableAck | undefined,
   markClean: (accepted: Set<string>, batch: T[]) => Promise<void>,
 ): Promise<{ accepted: number; rejected: number }> {
@@ -258,12 +262,14 @@ async function doSync(): Promise<SyncOutcome> {
   let dirtyItems: Item[] = [];
   let dirtyGroups: WireGroup[] = [];
   let dirtySubs: WireClubSub[] = [];
+  let dirtyOhda: WireOhdaEntry[] = [];
   try {
     dirtyCustomers = await getDirtyCustomers();
     dirtyTxns = await getDirtyTransactions();
     dirtyItems = await getDirtyItems();
     dirtyGroups = await getDirtyGroups();
     dirtySubs = await getDirtySubscriptions();
+    dirtyOhda = await getDirtyOhda();
 
     // The account settings ride along on the first push request of the run,
     // whichever one that turns out to be. They are seven short strings, so
@@ -360,6 +366,17 @@ async function doSync(): Promise<SyncOutcome> {
       },
     );
 
+    // «العُهد» after the ledger entries they explain (refused otherwise).
+    const ohdaResult = await pushChunks(
+      dirtyOhda,
+      (batch) => ({
+        customers: [], transactions: [], settings: takeSettings(),
+        ohda_entries: batch.map((e) => ({ ...e })),
+      }),
+      (r) => r.ohda_entries,
+      async (acceptedIds) => { await markOhdaSynced([...acceptedIds]); },
+    );
+
     // Nothing was dirty, so neither push above ran and the settings never
     // left. Send them on their own.
     const leftoverSettings = takeSettings();
@@ -427,6 +444,16 @@ async function doSync(): Promise<SyncOutcome> {
           recorded_by: t.recorded_by ?? null,
         });
       }
+      for (const o of page.ohda_entries ?? []) {
+        await applyServerOhda({
+          id: o.id, kind: o.kind as never, trustee_id: o.trustee_id, counterpart_id: o.counterpart_id ?? null,
+          transaction_id: o.transaction_id ?? null,
+          on_order: o.on_order === null || o.on_order === undefined ? null : o.on_order === true || Number(o.on_order) === 1,
+          amount: toMinor(Number(o.amount)),
+          currency: isCurrencyCode(o.currency) ? o.currency : BASE_CURRENCY,
+          batch_id: o.batch_id ?? null, note: o.note ?? null, created_at: o.created_at,
+        });
+      }
       // The server sends the whole settings set on every page — outside the
       // delta cursor — so this merges the same handful of keys more than once
       // on a multi-page drain. That is the intent: it is idempotent, and it is
@@ -435,7 +462,7 @@ async function doSync(): Promise<SyncOutcome> {
 
       pulled += page.customers.length + page.transactions.length +
         (page.items?.length ?? 0) + (page.item_groups?.length ?? 0) +
-        (page.club_subscriptions?.length ?? 0);
+        (page.club_subscriptions?.length ?? 0) + (page.ohda_entries?.length ?? 0);
 
       // Save the cursor with the page it belongs to, before asking for the
       // next one. If the app is killed mid-drain, the next run resumes here
@@ -483,7 +510,7 @@ async function doSync(): Promise<SyncOutcome> {
     await setAccountActive(true); // a successful sync means the owner activated us
 
     const rejected = custResult.rejected + itemResult.rejected + groupResult.rejected +
-      subResult.rejected + txnResult.rejected;
+      subResult.rejected + txnResult.rejected + ohdaResult.rejected;
     // Stopping at the page cap means data is still waiting on the server, which
     // is not a clean sync — report it as partial so the warning stays up rather
     // than telling the owner everything is fine.
@@ -491,7 +518,7 @@ async function doSync(): Promise<SyncOutcome> {
     const outcome: SyncOutcome = {
       status: rejected > 0 || !drained || attFailed > 0 ? 'partial' : 'ok',
       pushed: custResult.accepted + itemResult.accepted + groupResult.accepted +
-        subResult.accepted + txnResult.accepted,
+        subResult.accepted + txnResult.accepted + ohdaResult.accepted,
       pulled,
       rejected,
     };
@@ -522,10 +549,10 @@ async function doSync(): Promise<SyncOutcome> {
 // figure if the database itself is the thing that broke.
 async function countDirty(fallback: number): Promise<number> {
   try {
-    const [customers, transactions, items, groups] = await Promise.all([
-      getDirtyCustomers(), getDirtyTransactions(), getDirtyItems(), getDirtyGroups(),
+    const [customers, transactions, items, groups, ohda] = await Promise.all([
+      getDirtyCustomers(), getDirtyTransactions(), getDirtyItems(), getDirtyGroups(), getDirtyOhda(),
     ]);
-    return customers.length + transactions.length + items.length + groups.length;
+    return customers.length + transactions.length + items.length + groups.length + ohda.length;
   } catch {
     return fallback;
   }

@@ -1035,6 +1035,7 @@ ion-alert.mark-ask .alert-button.mark-yes { background: #1b8a2e; }
 .club-sheet { --background: var(--app-surface); }
 .club-sheet ion-content { --background: var(--app-surface); }
 .club-sheet ion-toolbar { --background: var(--app-surface); --color: var(--ion-text-color); }
+.club-sheet ion-header ion-toolbar ion-button { --color: var(--app-bar, var(--ion-color-primary)); color: var(--app-bar, var(--ion-color-primary)); }
 .club-sheet ion-list { background: transparent; }
 .club-sheet ion-item { --background: transparent; }
 .club-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -1044,6 +1045,32 @@ ion-alert.mark-ask .alert-button.mark-yes { background: #1b8a2e; }
 .club-acts-row ion-button { margin: 0; --padding-start: 16px; --padding-end: 16px; }
 .club-acts__wide { grid-column: 1 / -1; }
 .club-alert .alert-message { white-space: pre-line; line-height: 1.9; }
+
+/* ---- «العُهد» (features/ohda) — on top of the club's calm layout ---- */
+/* The section bar sits in a footer: keep it like every other page, not the green club bar. */
+.club.ohda ion-footer ion-toolbar { --background: var(--ion-toolbar-background, var(--ion-background-color)); --color: var(--ion-text-color); }
+.ohda-pool { display: grid; justify-items: center; gap: 2px; padding: 18px 16px 6px; }
+.ohda-pool span { font-size: 0.8rem; font-weight: 700; color: var(--app-muted); }
+.ohda-pool b { font-size: 1.9rem; font-weight: 800; line-height: 1.1; }
+.ohda-cur { margin: 12px 16px 0; width: auto; }
+.ohda-acts { padding-top: 12px; }
+.ohda-amt { flex: none; display: grid; justify-items: end; line-height: 1.25; }
+.ohda-amt b { font-weight: 800; }
+.ohda-amt span { font-size: 0.75rem; color: var(--app-muted); font-weight: 700; }
+.ohda-big { display: grid; font-size: 1.7rem; font-weight: 800; line-height: 1.15; }
+.ohda-big small { font-size: 0.8rem; font-weight: 700; color: var(--app-muted); }
+.ohda-standing { display: grid; gap: 8px; }
+.ohda-red { color: var(--ion-color-danger); }
+.ohda-green { color: var(--ion-color-success); }
+.ohda-out { --background: var(--ion-color-danger); --color: #fff; font-weight: 800; }
+.ohda-in { --background: var(--ion-color-success); --color: #fff; font-weight: 800; }
+.ohda-h { align-items: flex-start; gap: 12px; }
+.ohda-h > div { display: grid; gap: 2px; min-width: 0; }
+.ohda-h > b { flex: none; }
+.ohda-tag { justify-self: start; font-style: normal; font-size: 0.72rem; font-weight: 800; padding: 1px 8px; border-radius: 99px;
+  background: var(--app-accent-soft, rgba(0, 0, 0, 0.06)); color: var(--ion-text-color); }
+.ohda-tag--asked { background: rgba(249, 168, 37, 0.18); }
+.ohda-hint { display: block; padding: 8px 4px; font-size: 0.85rem; line-height: 1.7; }
 
 /* ---- The club's opening (features/club/ClubIntro.tsx) — a real 3 s clip ---- */
 .club-intro { position: fixed; inset: 0; z-index: 100000; background: #000; }

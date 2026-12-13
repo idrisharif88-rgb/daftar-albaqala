@@ -1789,3 +1789,31 @@ Branch `totals-arrows` (PR #63). No migration. Every look was picked from a mock
 - **Watcher** «سجل الأخطاء» (🐞 in the accounts header, `pages/ErrorLog.tsx`): grouped by kind + message,
   devices under each, 1/7/30/90 days, «امسح الكل» needs the authenticator code.
 - ⚠️ Before the APK reaches Play: privacy policy + data-safety («Crash logs», «Diagnostics»).
+
+## Status — BUILT (Phase 50: «العُهد» — custody / hawala section) (2026-12-13)
+People abroad (3–7) leave money with the shop owner in **Kenya / Somalia**; each one says «give Ali X,
+Mohammed Y» until his money runs out. Plan approved as the «العُهد» artifact. Branch `feat/ohda`.
+- **Roles** `trustee` (صاحب عهدة) · `recipient` (مستلم) · `tenant` (مستأجر), in `ALL_ROLES` but not in the
+  ledger pickers (like the club roles). Server `VALID_ROLES` + Watcher labels (`isOhdaRole`).
+- **Ledger link:** transfer/rent = `payment` on the trustee, payout = `debt` → the trustee's balance stays
+  the normal ledger balance; held = −balance; positive balance = «عليه لي» (paid beyond his money,
+  covered by the other عُهد; his notice says «عليك لنا … (ملتزم بالسداد)»).
+- **`ohda_entries`** (server migration **031**, local **v17**), append-only, synced (push after
+  transactions; cursor **v5**, old cursors start ohda from zero). Kinds: transfer, rent, payout (needs
+  `counterpart_id`, `on_order` = بتعليمات المرسل / بطلب المستلم), loan, repay (no ledger row, `batch_id`).
+- **Loan from the pool** (`features/ohda/math.ts`, largest-remainder in cents): split by what each still
+  holds; a trustee at 0 drops out; more than the whole pool → everyone gives all, the extra by held →
+  shown as «عليّ له … فوق عهدته» / pool «عليّ لأصحاب العُهد». Repay splits by what each lent.
+- **Notices** (no notice, no entry): payout → receipt to the recipient + notice to the trustee (second
+  sheet hook); rent → receipt to the tenant (names no one's money) + trustee; transfer → trustee.
+  Trustee notices can be switched off: Settings «إشعار صاحب العهدة بكل حركة» (`ohda_notify_trustee`).
+  Section switch «قسم العُهد» (`ohda_enabled`, default off). Both synced settings.
+- **Screens** `/ohda` (tabs, currency, pool, KPIs, loan sheet with live split), `/ohda/trustee/:id`,
+  `/ohda/person/:id`. Section bar shows the wallet button when the section is on.
+- **Web / iPhone:** `toIntlDigits` keeps `+…` and `00…` numbers (Kenya/Somalia got 967 before);
+  SMS on web = `sms:` link that opens Messages pre-filled (user taps Send). Contact picker + Bluetooth
+  stay Android only. Hosting at falyaktub.shahed.uk not done yet.
+- Tests: `sync.ohda.test.ts` (5), `math.test.ts` (11, 500-case property), `messages.test.ts` (4),
+  notify (+intl). Server 261/261, app 184/184. Browser-tested headless (Playwright, 390×844): people,
+  transfers, payouts, below 0, rent, loan / repay / over-borrow, archive, settings.
+- ⏳ Not yet: deploy (031 as root → pull → restart), device test (Note 9 + iPhone), web hosting.

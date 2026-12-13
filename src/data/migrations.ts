@@ -386,6 +386,38 @@ CREATE INDEX IF NOT EXISTS idx_csub_synced ON club_subscriptions (synced);`,
       );
     },
   },
+  {
+    version: 17,
+    name: 'ohda_entries («العُهد» — who received a payout, and the shop\'s loans from the pool)',
+    async run(db) {
+      // Append-only, like transactions (server migration 031). A transfer /
+      // rent / payout row explains a ledger entry on the sender
+      // (transaction_id); a loan / repay has none — it must not move his
+      // balance. Amounts in MINOR units.
+      await db.execute(`
+CREATE TABLE IF NOT EXISTS ohda_entries (
+  id              TEXT PRIMARY KEY NOT NULL,
+  kind            TEXT NOT NULL,
+  trustee_id      TEXT NOT NULL,
+  counterpart_id  TEXT,
+  transaction_id  TEXT,
+  on_order        INTEGER,
+  amount          INTEGER NOT NULL,
+  currency        TEXT NOT NULL DEFAULT 'YER',
+  batch_id        TEXT,
+  note            TEXT,
+  created_at      TEXT NOT NULL,
+  synced          INTEGER NOT NULL DEFAULT 0
+);
+`);
+      // One statement per line — see owner.ts.
+      await db.execute(
+        `CREATE INDEX IF NOT EXISTS idx_ohda_trustee ON ohda_entries (trustee_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_ohda_counterpart ON ohda_entries (counterpart_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_ohda_synced ON ohda_entries (synced);`,
+      );
+    },
+  },
 ];
 
 // The version a fresh, fully-migrated database ends up at.

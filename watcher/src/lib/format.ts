@@ -14,10 +14,17 @@ export const ROLE_AR: Record<Role, string> = {
   broker: 'وسيط',
   materials: 'محل مواد',
   member: 'مشترك',
+  trustee: 'صاحب عهدة',
+  recipient: 'مستلم',
+  tenant: 'مستأجر',
 };
 
 const CONTRACTOR_ROLES: Role[] = ['worker', 'client', 'broker', 'materials'];
 const GROCERY_ROLES: Role[] = ['customer', 'supplier', 'partner'];
+
+const OHDA_ROLES: Role[] = ['trustee', 'recipient', 'tenant'];
+/** «العُهد» (Phase 50): its own three roles; never mixed with the book's. */
+export const isOhdaRole = (r: string): boolean => (OHDA_ROLES as string[]).includes(r);
 
 /** «دفتر النادي»'s subscriber (Phase 43) — a book of its own. */
 export const isClubRole = (r: string): boolean => r === 'member';
@@ -41,7 +48,7 @@ export const roleBadge = (r: string): string =>
  *  to the other app's role would make it vanish from one app and appear in the
  *  other, history and all. */
 export const rolesInSameBook = (r: string): Role[] =>
-  isClubRole(r) ? ['member'] : isContractorRole(r) ? CONTRACTOR_ROLES : GROCERY_ROLES;
+  isClubRole(r) ? ['member'] : isOhdaRole(r) ? [r as Role] : isContractorRole(r) ? CONTRACTOR_ROLES : GROCERY_ROLES;
 
 export function money(amount: number, currency: string): string {
   const n = Math.abs(amount).toLocaleString('en-US', { maximumFractionDigits: 2 });
@@ -78,6 +85,9 @@ const ROLE_WORDS: Record<Role, { debt: string; payment: string; grows: 'debt' | 
   broker: { debt: 'دفعت له', payment: 'عمولة مستحقة', grows: 'payment' },
   materials: { debt: 'تسديد دفعة', payment: 'تسجيل دين', grows: 'payment' },
   member: { debt: 'اشتراك', payment: 'دفعة', grows: 'debt' },
+  trustee: { debt: 'صرف', payment: 'استلام', grows: 'payment' },
+  recipient: { debt: 'استلم', payment: 'أعاد', grows: 'debt' },
+  tenant: { debt: 'إيجار مستحق', payment: 'دفع إيجار', grows: 'debt' },
 };
 const wordsFor = (role: string) => ROLE_WORDS[role as Role] ?? ROLE_WORDS.customer;
 

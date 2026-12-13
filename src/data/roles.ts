@@ -25,7 +25,9 @@ export type ContactRole =
   // دفتر المقاول
   | 'worker' | 'client' | 'broker' | 'materials'
   // دفتر النادي (Phase 43) — inside this app, not a flavor of its own
-  | 'member';
+  | 'member'
+  // «العُهد» (Phase 50) — a section of the grocery app, like the club
+  | 'trustee' | 'recipient' | 'tenant';
 
 export interface RoleDef {
   role: ContactRole;
@@ -101,7 +103,33 @@ const CLUB_ROLES: RoleDef[] = [{
   growsType: 'debt',
 }];
 
-const ALL_ROLES: RoleDef[] = [...ALL_FLAVORS.flatMap((f) => f.roles), ...CLUB_ROLES];
+// «العُهد» (Phase 50): money held in trust for a sender abroad. Known
+// everywhere, offered by no build's picker — the section's own pages create
+// and list these contacts. Sign: what the sender leaves with the shop lowers
+// his balance ('payment'), a payout raises it ('debt'), so the money still
+// held for him is −balance and a positive balance means he owes the shop.
+// A receiver and a tenant carry no balance of their own: their page is an
+// archive of the payouts / rents linked to them (ohda_entries).
+export const OHDA_ROLES: RoleDef[] = [
+  {
+    role: 'trustee', labelAr: 'صاحب عهدة', pluralAr: 'أصحاب العُهد', senderLabelAr: 'المتجر',
+    plusAr: 'صرف', minusAr: 'استلام',
+    plusContactAr: 'صُرف من عهدتك', minusContactAr: 'أُضيف إلى عهدتك',
+    growsType: 'payment',
+  },
+  {
+    role: 'recipient', labelAr: 'مستلم', pluralAr: 'المستلمون', senderLabelAr: 'المتجر',
+    plusAr: 'استلم', minusAr: 'أعاد', plusContactAr: 'استلمت', minusContactAr: 'أعدت',
+    growsType: 'debt',
+  },
+  {
+    role: 'tenant', labelAr: 'مستأجر', pluralAr: 'المستأجرون', senderLabelAr: 'المتجر',
+    plusAr: 'إيجار مستحق', minusAr: 'دفع إيجار', plusContactAr: 'إيجار مستحق', minusContactAr: 'دفعت إيجار',
+    growsType: 'debt',
+  },
+];
+
+const ALL_ROLES: RoleDef[] = [...ALL_FLAVORS.flatMap((f) => f.roles), ...CLUB_ROLES, ...OHDA_ROLES];
 
 /** The roles this build offers — tabs, pickers, settings. */
 export const ROLES: RoleDef[] = FLAVOR.roles;
