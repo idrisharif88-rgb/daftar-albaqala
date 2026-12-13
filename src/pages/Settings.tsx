@@ -37,6 +37,7 @@ import { onPrefsArrived } from '../lib/prefKeys';
 import OhdaSettings from '../features/ohda/OhdaSettings';
 import AppScaleSheet from '../components/AppScaleSheet';
 import BackupSection from '../components/BackupSection';
+import { checkForUpdate, WEB_UPDATES } from '../lib/serviceWorker';
 import AutoReminderSection from '../components/AutoReminderSection';
 import { DEVICE_USER_CHANGED_EVENT, EDIT_DEVICE_USER_EVENT } from '../components/DeviceUserPrompt';
 import { formatDeviceUser, getDeviceUser } from '../data/deviceUser';
@@ -142,6 +143,19 @@ const Settings: React.FC = () => {
   const ratesRef = useRef<Rates>(DEFAULT_RATES);
   const dirty = useRef({ settings: false, rates: false });
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Web only: look for a newer build now; reload into it, or say this is the newest.
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const checkUpdate = async () => {
+    setCheckingUpdate(true);
+    const fresh = await checkForUpdate();
+    setCheckingUpdate(false);
+    if (fresh) { window.location.reload(); return; }
+    void presentToast({
+      message: navigator.onLine ? 'لديك آخر نسخة ✓' : 'لا يوجد اتصال بالإنترنت',
+      duration: 2000, color: navigator.onLine ? 'success' : 'medium',
+    });
+  };
 
   // The running version, for «حول التطبيق». Native only; the row is hidden on web.
   useEffect(() => {
@@ -749,6 +763,14 @@ const Settings: React.FC = () => {
               <IonItem button detail={false} onClick={() => { void openPrivacyPolicy(); }}>
                 <IonLabel>سياسة الخصوصية</IonLabel>
               </IonItem>
+              {WEB_UPDATES && (
+                <IonItem button detail={false} disabled={checkingUpdate} onClick={() => { void checkUpdate(); }}>
+                  <IonLabel>تحقق من التحديث</IonLabel>
+                  {checkingUpdate
+                    ? <IonSpinner slot="end" name="crescent" />
+                    : <IonNote slot="end" className="settings-value">{__APP_VERSION__}</IonNote>}
+                </IonItem>
+              )}
               {version && (
                 <IonItem>
                   <IonLabel>الإصدار</IonLabel>

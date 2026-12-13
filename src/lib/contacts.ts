@@ -15,8 +15,9 @@ import { expectReturn } from './biometric';
 // (`ContactPickerPlugin.java`): the user chooses one contact, Android hands back
 // that one row, and the address book is never exposed. No dialog is ever shown.
 //
-// Android only. On web there is no picker, so this returns null and the caller
-// keeps whatever was typed by hand.
+// On the web the browser's own Contact Picker API is used where it exists
+// (Chrome on Android): the same one-row choice, no address-book access.
+// iPhone Safari and desktop browsers have none — the button is hidden there.
 
 export interface PickedContact {
   name: string;
@@ -32,11 +33,29 @@ const ContactPicker = registerPlugin<ContactPickerPlugin>('ContactPicker');
 /** The phone's own contacts picker exists only in the Android app — a browser
  *  (the iPhone web version) has none, so the button is not shown there. */
 export function contactPickerAvailable(): boolean {
-  return Capacitor.getPlatform() === 'android';
+  return Capacitor.getPlatform() === 'android' || webPicker() !== null;
+}
+
+interface WebContacts { select(props: string[], opts: { multiple: boolean }): Promise<Array<{ name?: string[]; tel?: string[] }>> }
+/** The browser's Contact Picker, or null when this browser has none. */
+function webPicker(): WebContacts | null {
+  if (Capacitor.getPlatform() !== 'web' || typeof navigator === 'undefined') return null;
+  const c = (navigator as Navigator & { contacts?: WebContacts }).contacts;
+  return c && typeof c.select === 'function' ? c : null;
 }
 
 export async function pickContact(): Promise<PickedContact | null> {
   expectReturn(); // the lock must not greet the owner on the way back
+  const web = webPicker();
+  if (web) {
+    try {
+      const [row] = await web.select(['name', 'tel'], { multiple: false });
+      if (!row) return null;
+      return { name: (row.name?.[0] ?? '').trim(), phone: (row.tel?.[0] ?? '').replace(/[\s-]+/g, '') };
+    } catch {
+      return null; // cancelled, or the browser refused
+    }
+  }
   if (Capacitor.getPlatform() !== 'android') return null;
   try {
     const result = await ContactPicker.pick();

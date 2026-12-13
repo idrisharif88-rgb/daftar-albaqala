@@ -67,9 +67,84 @@ async function renewSilently(saved: SavedToken | null): Promise<string | null> {
   }
 }
 
+// ---- Web (falyaktub.shahed.uk) ----
+// No popup on the web: an iPhone app opened from the Home Screen keeps its own
+// storage apart from Safari, so a popup's sign-in could never reach it. The
+// app itself goes to Google and comes back to `/` with the token in the URL
+// fragment (OAuth implicit flow, drive.appdata only). `finishWebSignIn` reads
+// it at startup, before the router sees the URL.
+// Google Cloud: `https://<site>/` must be an Authorized redirect URI of the
+// Web client, and the site an Authorized JavaScript origin.
+const WEB = Capacitor.getPlatform() === 'web';
+const WEB_PENDING_KEY = 'daftar.google-web-pending';
+const webRedirectUri = () => `${window.location.origin}/`;
+
+function randomState(): string {
+  const a = new Uint8Array(16);
+  crypto.getRandomValues(a);
+  return Array.from(a, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Leave for Google's sign-in; the page comes back to `/`. Never resolves. */
+function webSignIn(saved: SavedToken | null): Promise<never> {
+  const state = randomState();
+  localStorage.setItem(WEB_PENDING_KEY, JSON.stringify({
+    state, back: window.location.pathname + window.location.search,
+  }));
+  const params = new URLSearchParams({
+    client_id: GOOGLE_CLIENT_ID,
+    redirect_uri: webRedirectUri(),
+    response_type: 'token',
+    scope: `openid email ${SCOPE}`,
+    include_granted_scopes: 'true',
+    state,
+  });
+  if (saved?.email) params.set('login_hint', saved.email);
+  else params.set('prompt', 'select_account');
+  expectReturn();
+  window.location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
+  return new Promise<never>(() => {});
+}
+
+/**
+ * Called once at startup (main.tsx), before the router reads the URL: if this
+ * page is Google sending the web app back, keep the token, put the address
+ * back to where the owner was, and say so. Anything else → false, untouched.
+ */
+export function finishWebSignIn(): boolean {
+  if (!WEB || !window.location.hash.includes('state=')) return false;
+  const pendingRaw = localStorage.getItem(WEB_PENDING_KEY);
+  if (!pendingRaw) return false;
+  localStorage.removeItem(WEB_PENDING_KEY);
+  const hash = new URLSearchParams(window.location.hash.slice(1));
+  let pending: { state?: string; back?: string } = {};
+  try { pending = JSON.parse(pendingRaw); } catch { /* treated as a mismatch */ }
+  const back = pending.back && pending.back.startsWith('/') ? pending.back : '/';
+  window.history.replaceState(null, '', back);
+  const token = hash.get('access_token');
+  if (!token || hash.get('state') !== pending.state) return true; // refused, or not ours
+  const seconds = Number(hash.get('expires_in'));
+  const saved = readToken();
+  writeToken({
+    token,
+    expiresAt: Number.isFinite(seconds) && seconds > 0 ? Date.now() + seconds * 1000 : freshExpiry(),
+    email: saved?.email ?? null,
+  });
+  // The address shown under «النسخ الاحتياطي»: one call, after the fact.
+  void fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: `Bearer ${token}` } })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((info: { email?: string } | null) => {
+      const now = readToken();
+      if (info?.email && now?.token === token) writeToken({ ...now, email: info.email });
+    })
+    .catch(() => {});
+  return true;
+}
+
 /**
  * A valid Drive token. `interactive: false` never opens Google's window: it
- * tries a silent renewal only, else null.
+ * tries a silent renewal only, else null. On the web, `interactive` leaves the
+ * page for Google (see webSignIn).
  */
 export async function getAccessToken({ interactive }: { interactive: boolean }): Promise<string | null> {
   const saved = readToken();
@@ -77,6 +152,7 @@ export async function getAccessToken({ interactive }: { interactive: boolean }):
   const renewed = await renewSilently(saved);
   if (renewed) return renewed;
   if (!interactive) return null;
+  if (WEB) return webSignIn(saved);
   await init();
   expectReturn(); // Google opens its own account screen
   const { result } = await SocialLogin.login({
@@ -95,6 +171,7 @@ export async function getAccessToken({ interactive }: { interactive: boolean }):
 
 export async function unlinkGoogle(): Promise<void> {
   writeToken(null);
+  if (WEB) return;
   try { await init(); await SocialLogin.logout({ provider: 'google' }); } catch { /* was not linked */ }
 }
 

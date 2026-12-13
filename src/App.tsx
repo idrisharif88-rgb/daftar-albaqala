@@ -38,6 +38,7 @@ import Welcome from './pages/Welcome';
 import UpdatesNotebook from './pages/UpdatesNotebook';
 import BiometricGate from './components/BiometricGate';
 import SplashIntro from './components/SplashIntro';
+import UpdateBar from './components/UpdateBar';
 import { FLAVOR } from './flavors';
 import { POS_ENABLED } from './config';
 import { requestPosSync, runPosSync } from './features/pos/posSync';
@@ -329,6 +330,7 @@ const App: React.FC = () => (
         <AutoSync />
         <PosAutoSync />
         <DriveDailyBackup />
+        <UpdateBar />
         <Routes />
         <SyncConsentPrompt />
         <DeviceUserPrompt />

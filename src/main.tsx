@@ -8,6 +8,11 @@ import { initAppScale } from './lib/appScale';
 import { applyAppearance, initialAppearance } from './theme/appearance';
 import { startErrorLog } from './lib/errorLog';
 import { registerServiceWorker } from './lib/serviceWorker';
+import { finishWebSignIn } from './lib/googleDrive';
+
+// Web: back from Google's sign-in (Drive backup)? Keep the token and restore the
+// address BEFORE the router reads it (src/lib/googleDrive.ts).
+finishWebSignIn();
 
 // Crashes and sync failures go to the server for the owner (src/lib/errorLog.ts).
 startErrorLog();
