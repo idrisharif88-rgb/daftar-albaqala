@@ -1863,3 +1863,15 @@ Device test on the Note 9 (2.7 (19), 13 tests) passed; the owner's 4 notes fixed
   `https://falyaktub.shahed.uk` added as an authorized JS origin of the Web OAuth client.
 - ⚠️ On iPhone the app must be **added to the Home Screen**, or Safari may delete its local data after
   7 days unused.
+- **LIVE 2026-12-13**: DNS `falyaktub` (grey), `/var/www/falyaktub`, nginx site (SPA + `/api/` proxy, buffering
+  off), certbot. The first nginx paste never saved, so certbot attached itself to `default`; it was cleaned
+  out by line numbers (backup `/root/default.nginx.bak`). Update after a merge: `git pull && npm ci &&
+  npm run build:web && rsync -a --delete dist/ /var/www/falyaktub/`.
+- **Drive on web**: no popup (an iPhone home-screen app keeps its storage apart from Safari). The app goes
+  to Google itself (implicit flow, `drive.appdata`) and comes back to `/`; `finishWebSignIn()` in
+  main.tsx keeps the token, checks `state`, and restores the address before the router runs. Google Cloud
+  `daftar-web`: JS origin + redirect URI `https://falyaktub.shahed.uk/`. Token ~1 h, no silent renewal.
+- **Updates on web**: the browser checks for a new `sw.js` when the app returns to the screen, every 30 min,
+  after each sync, and on Settings → «تحقق من التحديث». A new version → bar «نسخة جديدة من التطبيق متاحة —
+  تحديث» (`components/UpdateBar.tsx`). Contacts: the browser Contact Picker is used where it exists
+  (Chrome on Android); iPhone/desktop have none → button hidden.

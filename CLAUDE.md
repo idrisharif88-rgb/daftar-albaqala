@@ -153,7 +153,7 @@ before changing a feature.** After each phase: full write-up → HISTORY.md, one
 - 49: security pass — password rule (8+, digit, symbol), sign-up hides taken numbers (202 + code → `/auth/register/confirm`), `token_version` (migration **030**), sliding 30-day tokens (`X-Renewed-Token`), security headers.
 - 50: «العُهد» custody/hawala section (`src/features/ohda/`): trustee / recipient / tenant, payouts, rent, pro-rata pool loans, «عليه لي» / «عليّ له». Migration **031**, local v17, cursor v5; web SMS via `sms:` link.
 - 50.1: ohda test notes fixed (pro messages, «أنا» receiver, notice titles, notices off = nobody); Watcher switch per account + view / delete / wipe ohda data. Migration **032**.
-- 51: web version for iPhone (falyaktub.shahed.uk): `npm run build:web` (`/api` same-origin), offline service worker, iPhone icons; hosting pending.
+- 51: web version for iPhone (falyaktub.shahed.uk): `npm run build:web` (`/api` same-origin), offline service worker, iPhone icons, Drive by redirect, update bar + «تحقق من التحديث». LIVE.
 
 ## ⚠️ Rules that still bite (details in HISTORY.md)
 - **Never re-add** `SEND_SMS` (except the `direct` build type, never shipped to Play),

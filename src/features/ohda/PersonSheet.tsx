@@ -4,8 +4,7 @@ import {
   IonTitle, IonToolbar,
 } from '@ionic/react';
 import { personAddOutline } from 'ionicons/icons';
-import { Capacitor } from '@capacitor/core';
-import { pickContact } from '../../lib/contacts';
+import { contactPickerAvailable, pickContact } from '../../lib/contacts';
 import { phoneInput } from '../../lib/digits';
 import { runSync } from '../../data/sync';
 import { createPerson, type OhdaRole } from './ohda';
@@ -28,7 +27,7 @@ const PersonSheet: React.FC<{
   useEffect(() => { if (role) { setName(''); setPhone(''); setError(null); } }, [role]);
 
   // Android's own picker; a browser (the iPhone web app) has none.
-  const canPick = Capacitor.getPlatform() === 'android';
+  const canPick = contactPickerAvailable();
   const fromContacts = async () => {
     const picked = await pickContact().catch(() => null);
     if (!picked) return;
