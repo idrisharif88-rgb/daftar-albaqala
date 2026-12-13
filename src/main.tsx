@@ -7,6 +7,7 @@ import { FLAVOR } from './flavors';
 import { initAppScale } from './lib/appScale';
 import { applyAppearance, initialAppearance } from './theme/appearance';
 import { startErrorLog } from './lib/errorLog';
+import { registerServiceWorker } from './lib/serviceWorker';
 
 // Crashes and sync failures go to the server for the owner (src/lib/errorLog.ts).
 startErrorLog();
@@ -26,6 +27,7 @@ document.title = FLAVOR.appName;
 // On a real device the native SQLite is used and none of this matters.
 if (Capacitor.getPlatform() === 'web') {
   defineCustomElements(window);
+  registerServiceWorker(); // the web version opens offline (no-op in dev)
 }
 
 // Render immediately — the database initializes lazily, so a DB problem surfaces

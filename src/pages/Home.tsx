@@ -15,7 +15,7 @@ import { getSettings } from '../data/settings';
 import { getRates } from '../data/rates';
 import { DEFAULT_RATES, type CurrencyBalance, type Rates } from '../data/currencies';
 import { ROLES, roleDef, type ContactRole } from '../data/roles';
-import { pickContact } from '../lib/contacts';
+import { contactPickerAvailable, pickContact } from '../lib/contacts';
 import BalanceSummary from '../components/BalanceSummary';
 import BookTotals from '../components/BookTotals';
 import { SyncWarning, SYNC_PROBLEM_TEXT } from '../components/SyncWarning';
@@ -327,15 +327,17 @@ const Home: React.FC = () => {
                 ))}
               </IonSelect>
             </IonItem>
-            <IonButton
-              expand="block"
-              fill="outline"
-              onClick={chooseContact}
-              className="ion-margin-top"
-            >
-              <IonIcon slot="start" icon={personCircleOutline} />
-              جهات الاتصال
-            </IonButton>
+            {contactPickerAvailable() && (
+              <IonButton
+                expand="block"
+                fill="outline"
+                onClick={chooseContact}
+                className="ion-margin-top"
+              >
+                <IonIcon slot="start" icon={personCircleOutline} />
+                جهات الاتصال
+              </IonButton>
+            )}
             <IonItem>
               <IonLabel position="stacked">رقم الهاتف</IonLabel>
               <IonInput

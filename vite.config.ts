@@ -3,7 +3,9 @@
 import legacy from '@vitejs/plugin-legacy'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { createHash } from 'node:crypto'
 
 // The app version for the error log (src/lib/errorLog.ts), read from the Android build.
 function appVersion(): string {
@@ -27,6 +29,35 @@ function contractorHtml(): Plugin {
   }
 }
 
+// The web version's service worker (scripts/sw.template.js): filled with this
+// build's own files so the app opens offline on an iPhone. Legacy chunks are
+// left out (every iPhone that can add to the home screen runs the modern ones),
+// and so are big media files from public/.
+function serviceWorker(): Plugin {
+  const MAX = 1_000_000
+  const publicFiles = (dir: string): string[] => readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f)
+    if (statSync(p).isDirectory()) return publicFiles(p)
+    // Videos are skipped: Safari plays them with range requests a cache cannot answer.
+    return statSync(p).size <= MAX && !p.endsWith('.mp4') ? ['/' + relative('public', p).split('\\').join('/')] : []
+  })
+  return {
+    name: 'service-worker',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      const built = Object.keys(bundle)
+        .filter((f) => !f.includes('-legacy') && !f.endsWith('.map') && f !== 'index.html')
+        .map((f) => '/' + f)
+      const files = [...new Set([...built, ...publicFiles('public')])].sort()
+      const version = createHash('sha256').update(files.join('|')).digest('hex').slice(0, 12)
+      const source = readFileSync('scripts/sw.template.js', 'utf8')
+        .replace("'__VERSION__'", JSON.stringify(version))
+        .replace('= __PRECACHE__;', `= ${JSON.stringify(files)};`)
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source })
+    },
+  }
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(appVersion()) },
@@ -34,6 +65,7 @@ export default defineConfig({
     react(),
     legacy(),
     contractorHtml(),
+    serviceWorker(),
   ],
   // jeep-sqlite is a Stencil component that lazy-loads its own chunks; Vite's
   // dep pre-bundler mangles them ("file does not exist in deps directory").
