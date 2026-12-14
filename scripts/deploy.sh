@@ -227,10 +227,34 @@ cmd_merge() {
   ok "Local $BRANCH is up to date"
 }
 
+cmd_backup() {
+  # Read-only: looks for scheduled jobs and recent database dumps on the droplet; changes nothing
+  step "Scheduled jobs"
+  remote 'n=0
+    for u in root $(ls /home); do
+      l=$(crontab -l -u "$u" 2>/dev/null | grep -vE "^[[:space:]]*(#|$)")
+      [ -n "$l" ] && { echo "  $u:"; echo "$l" | sed "s/^/    /"; n=1; }
+    done
+    for f in /etc/cron.d/* /etc/cron.daily/*; do
+      grep -qiE "mysqldump|backup" "$f" 2>/dev/null && { echo "  $f"; n=1; }
+    done
+    systemctl list-timers --all --no-pager --no-legend 2>/dev/null | grep -iE "backup|dump|mysql" | sed "s/^/  timer: /" | grep . && n=1
+    [ $n = 1 ] || echo "  ! No backup job scheduled"; true' || bad "SSH to $SERVER failed"
+
+  step "Backup files"
+  remote 'f=$(find / -xdev -type f \( -name "*.sql" -o -name "*.sql.gz" -o -name "*.sql.gz.*" -o -name "*.sql.gpg" -o -name "*.sql.enc" \) -mtime -60 -printf "%T@ %TY-%Tm-%Td %TH:%TM  %s  %p\n" 2>/dev/null \
+      | grep -vE "/(proc|opt/daftar-albaqala|usr|var/lib/mysql)/" | sort -rn | head -8)
+    if [ -z "$f" ]; then echo "  ✖ No database dump found on the droplet (last 60 days)"; exit 0; fi
+    echo "$f" | cut -d" " -f2- | sed "s/^/    /"
+    age=$(( ( $(date +%s) - $(echo "$f" | head -1 | cut -d. -f1) ) / 3600 ))
+    if [ $age -le 26 ]; then echo "  ✔ Newest dump is ${age}h old"; else echo "  ! Newest dump is ${age}h old"; fi' || bad "SSH to $SERVER failed"
+  info "DigitalOcean's own Backups/Snapshots are not visible from here: Droplet → Backups tab."
+}
+
 cmd_logs() { step "Server log ($PM2_NAME)"; remote "pm2 logs $PM2_NAME --lines ${1:-60} --nostream"; }
 
 # ── Dispatch ────────────────────────────────────────────────────────────────
-COMMANDS=(health pull test server web release apk phone logs version merge)
+COMMANDS=(health pull test server web release apk phone logs backup version merge)
 c="${1:-}"; shift || true
 if [[ " ${COMMANDS[*]} " == *" $c "* ]]; then
   t=$SECONDS; "cmd_$c" "$@"; printf '\n%sDone in %ss%s\n' "$D" "$((SECONDS - t))" "$N"
