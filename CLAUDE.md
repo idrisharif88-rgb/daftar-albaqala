@@ -82,7 +82,7 @@ daftar-albaqala/
 
 ## Deploy workflow (how code reaches the server)
 ```
-edit locally → commit + push (Cursor) → GitHub (private) → on server: git pull
+edit locally → commit + push (Cursor) → GitHub (PUBLIC — keep secrets out) → on server: git pull
 ```
 - Server auth to GitHub: SSH **deploy key** at `~/.ssh/daftar_deploy`, configured in
   `~/.ssh/config` (`Host github.com → IdentityFile ~/.ssh/daftar_deploy`).
@@ -93,7 +93,7 @@ This is a **development machine** — it edits code and builds the Android app. 
 server, and does not deploy directly to it (push to GitHub; the droplet pulls).
 1. Install **git**, **Node.js 20+** (nvm recommended), and **Cursor** (already present).
 2. Clone the repo: in Cursor, sign in to GitHub, then Clone `idrisharif88-rgb/daftar-albaqala`
-   (it's **private** — Cursor's GitHub sign-in grants access). Or `git clone` with a token/SSH key.
+   (it is **PUBLIC** — owner confirmed 2026-12-14, needed for GitHub Pages — never commit secrets). Or `git clone` with a token/SSH key.
 3. Install dependencies: `npm install` in the repo root (frontend), and `cd server && npm install`
    (backend).
 4. Frontend dev: `npm run dev` (Vite). Build Android APK later via Capacitor.
@@ -104,7 +104,7 @@ server, and does not deploy directly to it (push to GitHub; the droplet pulls).
 ### Local dev environment — set up on the ThinkPad 2026-06-27 (how to resume)
 The full backend can now be run + tested **locally** (no droplet needed for dev):
 - **Local MySQL** installed. Two DBs: `daftar_db` (manual e2e) + `daftar_test` (`npm test`).
-  App user `daftar_user` / password **`Daftar_Local_1!`** (local only — not the server's secret).
+  App user `daftar_user` / password in the git-ignored `server/.env` (local only — not the server's secret).
   Set in `server/.env` and `server/.env.test` (git-ignored).
 - **Git-ignored helper scripts** (local, hold the password): `server/db/local-setup.sql`
   (create DBs+user), `local-load-schema.sh`, `local-reset.sh` (drop+reload after a schema change,
