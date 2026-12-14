@@ -9,9 +9,11 @@ import { FLAVOR } from '../flavors';
 //   - The COLOUR is the owner's choice, kept in localStorage and synced with
 //     the account (lib/prefKeys.ts), so a new phone comes up in his colour.
 //     One tap in Settings moves to the next: green → gold → orange → green.
-//   - NIGHT follows the phone. On launch the app takes Android's dark-mode
+//   - NIGHT follows the phone. On launch the app takes the phone's dark-mode
 //     setting, and whenever the phone switches, the app switches with it. The
-//     «الوضع الليلي» switch flips it by hand until the phone next changes.
+//     «الوضع الليلي» switch flips it by hand, and that choice is REMEMBERED on
+//     this device (an iPhone reloads the web app on return) until the phone
+//     next changes its own setting.
 //
 // Both land on <html>: `data-accent` and Ionic's `.ion-palette-dark` class. The
 // colours themselves live in theme/variables.css.
@@ -72,9 +74,28 @@ export function applyAppearance(accent: Accent, night: boolean): void {
   }
 }
 
+// The owner's own day/night choice on this device, saved with the phone's own
+// setting at that moment («1|0» = night, phone was light). Absent, or the phone
+// has changed since (even while the app was closed) = follow the phone.
+const NIGHT_KEY = 'daftar.night-choice';
+const phoneDark = () => darkQuery()?.matches ?? false;
+function loadNight(): boolean {
+  try {
+    const [v, phone] = (localStorage.getItem(NIGHT_KEY) ?? '').split('|');
+    if ((v === '1' || v === '0') && phone === (phoneDark() ? '1' : '0')) return v === '1';
+  } catch { /* follow the phone */ }
+  return phoneDark();
+}
+const saveNight = (night: boolean | null) => {
+  try {
+    if (night === null) localStorage.removeItem(NIGHT_KEY);
+    else localStorage.setItem(NIGHT_KEY, `${night ? '1' : '0'}|${phoneDark() ? '1' : '0'}`);
+  } catch { /* applied for now anyway */ }
+};
+
 export const initialAppearance = () => ({
   accent: loadAccent(),
-  night: darkQuery()?.matches ?? false,
+  night: loadNight(),
 });
 
 interface AppearanceState {
@@ -102,7 +123,8 @@ export const AppearanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   useEffect(() => {
     const mq = darkQuery();
     if (!mq) return undefined;
-    const onChange = (e: MediaQueryListEvent) => setNight(e.matches);
+    // The phone changed its own setting: follow it, and forget the hand choice.
+    const onChange = (e: MediaQueryListEvent) => { saveNight(null); setNight(e.matches); };
     // Older WebViews (and the test environment) only have the deprecated
     // addListener on a MediaQueryList, not addEventListener.
     if (typeof mq.addEventListener === 'function') {
@@ -122,7 +144,7 @@ export const AppearanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     });
   }, []);
 
-  const toggleNight = useCallback(() => setNight((n) => !n), []);
+  const toggleNight = useCallback(() => setNight((n) => { saveNight(!n); return !n; }), []);
 
   return (
     <AppearanceContext.Provider value={{ accent, night, cycleAccent, toggleNight }}>
