@@ -207,7 +207,7 @@ before changing a feature.** After each phase: full write-up → HISTORY.md, one
 - **Release console** (2026-12-14): the owner's desktop console (lives in quran-fives-react, «Daftar» tab)
   runs `scripts/deploy.sh` here — health, tests, logs, server (the droplet `git pull`s master + `pm2 restart`;
   `npm ci` only when `server/package-lock.json` changed), website (built on the laptop, `rsync` to
-  `/var/www/falyaktub` — the droplet has 1 GB), new version per flavor, merge, Play build, postest on phone.
+  `/var/www/falyaktub` — the droplet has 1 GB), new version per flavor, merge, Play build, postest on phone, backup status (read-only: cron jobs + newest dump).
   New files under `server/db/migrations` stop the server deploy (exit 3) until the owner has run them as root;
   migrations are never run by the script. Settings: `.deploy.env` (git-ignored, see `.deploy.env.example`).
 - **Secrets** live only in `server/.env` on the server (git-ignored). Never commit real passwords.
