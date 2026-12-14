@@ -169,14 +169,24 @@ cmd_apk() {
 
 # The postest copy installs BESIDE the real app (own id and data) — the Play app is never touched
 cmd_phone() {
+  # Installs OVER the real app (debug build, same package): data kept. A phone with the Play
+  # (release-signed) app refuses it — Android won't swap signatures without uninstalling.
   local serial="${PHONE:-}"
   [ -n "$serial" ] || serial=$("$ADB" devices | awk 'NR>1 && $2=="device" && $1 !~ /^emulator/ {print $1; exit}')
   [ -n "$serial" ] || die "No phone connected — plug in USB and allow debugging."
-  step "Install test copy on $serial"
+  step "Install over the real app on $serial"
   npm run android:grocery 2>&1 | grep -E "built in|Sync finished|error" | sed 's/^/  /'
-  (cd android && JAVA_HOME="$JAVA21" ANDROID_SERIAL="$serial" ./gradlew -q installGroceryPostest)
-  "$ADB" -s "$serial" shell monkey -p com.shopbookidris.app.postest -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-  ok "Test copy installed beside the real app and launched"
+  local out
+  if ! out=$(cd android && JAVA_HOME="$JAVA21" ANDROID_SERIAL="$serial" ./gradlew -q installGroceryDebug 2>&1); then
+    echo "$out" | tail -5 | sed 's/^/  /'
+    if echo "$out" | grep -qiE "INSTALL_FAILED_UPDATE_INCOMPATIBLE|signatures do not match"; then
+      die "The phone has the Play version (other signature). Uninstall it first — its local data goes with it."
+    fi
+    die "Install failed"
+  fi
+  "$ADB" -s "$serial" shell monkey -p com.shopbookidris.app -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+  kv "Installed" "$("$ADB" -s "$serial" shell dumpsys package com.shopbookidris.app | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2)"
+  ok "Installed over the real app (data kept) and launched"
 }
 
 # New version of one app on a release branch + pull request:  version grocery|contractor <code> <name>
