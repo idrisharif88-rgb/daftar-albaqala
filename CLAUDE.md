@@ -144,7 +144,7 @@ before changing a feature.** After each phase: full write-up → HISTORY.md, one
 - 33–35: debt limit + SMS reminders (`direct` build only), cashier report, test-notes round.
 - 36–41: manager PIN, staff chat, sync request flow, live line (SSE), direct sync enable, multi-device.
 - 42: phone verification, account activation, invoice quick-add, welcome, shop logo + intro.
-- 43: «دفتر النادي» club section (`src/features/club/`). Releases: 2.2 (13), 2.3 (15), 2.4 (16).
+- 43: «دفتر النادي» club section (`src/features/club/`). Releases: 2.2 (13), 2.3 (15), 2.4 (16), 2.8 (20) sent 2026-12-14 (Data safety: crash logs, diagnostics, device ID, photos, files).
 - 44: Watcher times — account card: registration / last transaction / last seen (date + time); entry shows when it reached the server. Migration **028**.
 - 45: contact card = payment bar (owed · paid bar · ▲/▼), ▼ red grows debt / ▲ green settles (`growsType`), buttons = ▼ دين / ▲ تسديد (triangle + short word, 2.5), history-row note fix; Watcher same + night follows the phone.
 - 46: verification code sent with no space (RTL swapped the halves → «wrong code»); Watcher 🟢 WhatsApp icon per account, pre-fills activation steps for unverified users.
