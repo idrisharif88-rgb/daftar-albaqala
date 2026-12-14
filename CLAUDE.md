@@ -204,6 +204,12 @@ before changing a feature.** After each phase: full write-up → HISTORY.md, one
 - The **owner runs all server commands** (SSH/MySQL/nginx/systemd) via the DigitalOcean web
   console; the assistant has no direct server access — always give exact, copy-pasteable commands,
   one logical step at a time, and explain new concepts simply.
+- **Release console** (2026-12-14): the owner's desktop console (lives in quran-fives-react, «Daftar» tab)
+  runs `scripts/deploy.sh` here — health, tests, logs, server (the droplet `git pull`s master + `pm2 restart`;
+  `npm ci` only when `server/package-lock.json` changed), website (built on the laptop, `rsync` to
+  `/var/www/falyaktub` — the droplet has 1 GB), new version per flavor, merge, Play build, postest on phone.
+  New files under `server/db/migrations` stop the server deploy (exit 3) until the owner has run them as root;
+  migrations are never run by the script. Settings: `.deploy.env` (git-ignored, see `.deploy.env.example`).
 - **Secrets** live only in `server/.env` on the server (git-ignored). Never commit real passwords.
 - **Every** database query MUST filter by `user_id`.
 - Build in **vertical slices**: each step is verified working on the real server before moving on.
