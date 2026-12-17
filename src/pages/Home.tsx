@@ -5,6 +5,7 @@ import {
   IonModal, IonInput, IonNote, IonSearchbar, IonSegment, IonSegmentButton,
   IonSelect, IonSelectOption, IonChip, IonFooter, useIonViewWillEnter, useIonToast,
 } from '@ionic/react';
+import NoteInput from '../components/NoteInput';
 import { add, settingsOutline, personCircleOutline, checkmarkCircle } from 'ionicons/icons';
 import { useAuth } from '../lib/auth';
 import { listCustomers, createCustomer, type Customer } from '../data/customers';
@@ -348,13 +349,7 @@ const Home: React.FC = () => {
                 placeholder="7XXXXXXXX"
               />
             </IonItem>
-            <IonItem>
-              <IonLabel position="stacked">ملاحظة (اختياري)</IonLabel>
-              <IonInput
-                value={note}
-                onIonInput={(e) => setNote(e.detail.value ?? '')}
-              />
-            </IonItem>
+            <NoteInput value={note} onChange={setNote} />
 
             {error && (
               <IonNote color="danger" className="ion-padding-start">

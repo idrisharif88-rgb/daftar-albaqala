@@ -35,6 +35,20 @@ export interface OhdaEntry {
   created_at: string;
 }
 
+/** The two reasons a payout can have, by who received it. `true` = on_order. */
+export const payoutReasons = (toHimself: boolean) => (toHimself
+  ? { true: 'طلبها بنفسه', false: 'سداد سلفة سابقة' }
+  : { true: 'بتعليمات المرسل', false: 'بطلب المستلم' });
+
+/**
+ * Why a payout was made. When the sender received his own money nobody
+ * «ordered» it: the same on_order column then tells a withdrawal (1) from a
+ * loan repaid into his hand (0) — no new column, and older rows read as 1.
+ */
+export function payoutReason(e: Pick<OhdaEntry, 'trustee_id' | 'counterpart_id' | 'on_order'>): string {
+  return payoutReasons(e.counterpart_id === e.trustee_id)[e.on_order === false ? 'false' : 'true'];
+}
+
 const KINDS: readonly OhdaKind[] = ['transfer', 'rent', 'payout', 'loan', 'repay'];
 const COLS = 'id, kind, trustee_id, counterpart_id, transaction_id, on_order, amount, currency, batch_id, note, created_at';
 /** The server's VARCHAR(255). */
@@ -239,10 +253,11 @@ export async function recordIn(input: {
  */
 export async function recordPayout(input: {
   trusteeId: string; recipientId: string; recipientName: string; amount: number; currency: CurrencyCode;
+  /** See payoutReason for what it means when he receives his own money. */
   onOrder: boolean; note?: string | null;
 }) {
-  const note = [`صرف إلى ${input.recipientName}`, input.onOrder ? 'بتعليمات المرسل' : 'بطلب المستلم', input.note?.trim()]
-    .filter(Boolean).join(' — ');
+  const why = payoutReason({ trustee_id: input.trusteeId, counterpart_id: input.recipientId, on_order: input.onOrder });
+  const note = [`صرف إلى ${input.recipientName}`, why, input.note?.trim()].filter(Boolean).join(' — ');
   return writeMove(
     { customerId: input.trusteeId, type: 'debt', amount: input.amount, currency: input.currency, note },
     { kind: 'payout', trustee_id: input.trusteeId, counterpart_id: input.recipientId,
@@ -298,11 +313,9 @@ export async function repayTo(input: {
     values: [uuidv4(), input.trusteeId, input.amount, input.currency, uuidv4(), note, now] as unknown[],
   }];
   if (out > 0) {
-    const words = 'سداد سلفة سُلّم له';
     set.push(...moveStatements(
-      { customerId: input.trusteeId, type: 'debt', amount: out, currency: input.currency, note: [words, note].filter(Boolean).join(' — ') },
-      { kind: 'payout', trustee_id: input.trusteeId, counterpart_id: input.trusteeId, on_order: true, batch_id: null,
-        note: [words, note].filter(Boolean).join(' — ') },
+      { customerId: input.trusteeId, type: 'debt', amount: out, currency: input.currency, note: ['سداد سلفة', note].filter(Boolean).join(' — ') },
+      { kind: 'payout', trustee_id: input.trusteeId, counterpart_id: input.trusteeId, on_order: false, batch_id: null, note },
       now, await deviceLabel(),
     ).set);
   }
@@ -322,7 +335,7 @@ export async function setLoanNote(batchId: string, note: string): Promise<void> 
   const db = await getDB();
   await db.run(
     `UPDATE ohda_entries SET note = ?, synced = 0 WHERE batch_id = ? AND kind IN ('loan', 'repay')`,
-    [note.trim().slice(0, NOTE_MAX), batchId],
+    [note.trim().replace(/\s*\n\s*/g, ' ').slice(0, NOTE_MAX), batchId],
   );
   await persist();
 }
@@ -387,7 +400,7 @@ export async function ohdaMovements(currency: CurrencyCode): Promise<Movement[]>
   const db = await getDB();
   const ledger = await db.query(
     `SELECT t.type, t.amount, t.occurred_at AS at, COALESCE(o.note, CASE WHEN o.id IS NULL THEN t.note END) AS note,
-            o.kind, c.id AS trustee_id, c.name AS trustee_name, c.deleted_at AS gone,
+            o.kind, o.on_order, c.id AS trustee_id, c.name AS trustee_name, c.deleted_at AS gone,
             p.id AS other_id, p.name AS other_name, p.role AS other_role
        FROM transactions t
        JOIN customers c ON c.id = t.customer_id
@@ -410,6 +423,8 @@ export async function ohdaMovements(currency: CurrencyCode): Promise<Movement[]>
       trusteeId: String(r.trustee_id), trusteeName: String(r.trustee_name), trusteeActive: r.gone == null,
       otherId: (r.other_id as string | null) ?? null, otherName: (r.other_name as string | null) ?? null,
       otherRole: r.other_role === 'recipient' || r.other_role === 'tenant' ? r.other_role : null,
+      reason: kind === 'payout' && r.other_id === r.trustee_id
+        ? payoutReasons(true)[Number(r.on_order) === 0 ? 'false' : 'true'] : null,
       held: r.type === 'payment' ? amount : r.type === 'debt' ? -amount : 0,
       lent: kind === 'loan' ? amount : kind === 'repay' ? -amount : 0,
     };

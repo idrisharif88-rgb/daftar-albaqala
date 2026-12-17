@@ -8,6 +8,7 @@ import {
   IonInfiniteScroll, IonInfiniteScrollContent,
   IonSelect, IonSelectOption, useIonViewWillEnter, useIonAlert,
 } from '@ionic/react';
+import NoteInput from '../components/NoteInput';
 import { add, trashOutline, createOutline } from 'ionicons/icons';
 import { getCustomer, type Customer } from '../data/customers';
 import {
@@ -263,10 +264,7 @@ const Items: React.FC = () => {
                 ))}
               </IonSelect>
             </IonItem>
-            <IonItem>
-              <IonLabel position="stacked">ملاحظة (اختياري)</IonLabel>
-              <IonInput value={note} onIonInput={(e) => setNote(e.detail.value ?? '')} />
-            </IonItem>
+            <NoteInput value={note} onChange={setNote} />
 
             {error && (
               <IonNote color="danger" className="ion-padding-start">

@@ -20,6 +20,8 @@ export interface Movement {
   otherId: string | null;
   otherName: string | null;
   otherRole: 'recipient' | 'tenant' | null;
+  /** Why he was handed his own money; null for every other move. */
+  reason: string | null;
   /** Minor units, always positive. */
   amount: number;
   /** Change in what is held for the sender (+ in, − out, 0 for a loan). */
@@ -196,7 +198,7 @@ export function trusteeReport(
   if (period.from) rows.push([cell(''), cell('رصيد سابق'), cell(''), standing(running)]);
   for (const m of inside) {
     running += m.held;
-    const what = [KIND_AR[m.kind], m.otherName].filter(Boolean).join(' · ');
+    const what = [KIND_AR[m.kind], m.otherName, m.reason].filter(Boolean).join(' · ');
     rows.push([
       cell(day(m.at)),
       cell(m.note ? `${what} — ${m.note}` : what),

@@ -51,15 +51,20 @@ export function payoutReceipt(o: {
  * took it himself — a loan from this sender, named as such.
  */
 export function payoutNotice(o: {
-  shop: string; recipientName: string; amount: number; currency: CurrencyCode; onOrder: boolean;
+  shop: string; recipientName: string; amount: number; currency: CurrencyCode;
+  onOrder: boolean;
+  /** Handed to the sender himself: `onOrder` then means «he asked for it», else a loan repaid. */
+  toHimself?: boolean;
   heldAfter: number; toShop?: boolean; day?: string;
 }): Messages {
   return pack([
     head('💸', o.shop),
     'إشعار صرف من عهدتك',
     `المبلغ: ${formatAmountFull(o.amount, o.currency)}`,
-    o.toShop ? 'المستلم: صاحب المحل (سلفة)' : `المستلم: ${o.recipientName}`,
-    `بناءً على: ${o.onOrder ? 'تعليماتك' : 'طلب المستلم'}`,
+    o.toShop ? 'المستلم: صاحب المحل (سلفة)' : `المستلم: ${o.toHimself ? 'أنت' : o.recipientName}`,
+    o.toHimself
+      ? (o.onOrder ? 'بناءً على: طلبك' : 'البيان: سداد سلفة أخذها المحل من عهدتك')
+      : `بناءً على: ${o.onOrder ? 'تعليماتك' : 'طلب المستلم'}`,
     `التاريخ: ${arabicDate(o.day ?? localDay())}`,
     '',
     standingLine(o.heldAfter, o.currency),

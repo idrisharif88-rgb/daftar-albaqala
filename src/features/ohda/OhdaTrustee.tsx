@@ -1,11 +1,12 @@
 import { useCallback, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
-  IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonInput, IonItem, IonList, IonModal, IonNote,
+  IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonItem, IonList, IonModal, IonNote,
   IonPage, IonSegment, IonSegmentButton, IonSelect, IonSelectOption, IonTitle, IonToolbar,
   useIonAlert, useIonToast, useIonViewWillEnter,
 } from '@ionic/react';
 import AmountInput from '../../components/AmountInput';
+import NoteInput from '../../components/NoteInput';
 import { CURRENCIES, formatAmount, type CurrencyCode } from '../../data/currencies';
 import { toMinor } from '../../data/money';
 import { runSync } from '../../data/sync';
@@ -16,7 +17,7 @@ import { getPhone } from '../../lib/storage';
 import { arabicDate } from '../club/messages';
 import { trusteeView, type TrusteeView } from './math';
 import {
-  NOTE_MAX, ensureSelfRecipient, getPerson, listPeople, recordIn, recordPayout, setLoanNote, trusteeFunds, trusteeHistory, type OhdaLine,
+  NOTE_MAX, ensureSelfRecipient, getPerson, listPeople, payoutReason, payoutReasons, recordIn, recordPayout, setLoanNote, trusteeFunds, trusteeHistory, type OhdaLine,
 } from './ohda';
 import { inNotice, localDay, payoutNotice, payoutReceipt, rentReceipt } from './messages';
 import { getOhdaPrefs } from './prefs';
@@ -74,7 +75,8 @@ const OhdaTrustee: React.FC = () => {
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
   const [otherId, setOtherId] = useState<string>('');
-  const [onOrder, setOnOrder] = useState(true);
+  // null: not answered yet (only asked of money handed to its own sender).
+  const [onOrder, setOnOrder] = useState<boolean | null>(true);
   const [inKind, setInKind] = useState<'transfer' | 'rent'>('transfer');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -84,6 +86,11 @@ const OhdaTrustee: React.FC = () => {
     setAmount(''); setNote(''); setOtherId(''); setOnOrder(true); setInKind('transfer'); setErr(null);
     setSheet(s);
   };
+  // His own money: «طلبها بنفسه» and «سداد سلفة سابقة» are different books to
+  // read later, so neither is assumed.
+  const chooseOther = (next: string) => { setOtherId(next); setOnOrder(next === id ? null : true); };
+  const chooseReason = (ordered: boolean) => { setOnOrder(ordered); setErr(null); };
+  const reasons = payoutReasons(otherId === id);
   const heldNow = (c: CurrencyCode) => views.find((x) => x.currency === c)?.held ?? 0;
 
   // The shop owner's own receiver row, if he has taken money before.
@@ -99,6 +106,8 @@ const OhdaTrustee: React.FC = () => {
     const toHimself = sheet === 'payout' && otherId === person.id;
     const other = toHimself ? person : [...recipients, ...tenants].find((x) => x.id === otherId) ?? null;
     if (needsOther && !toSelf && !other) { setErr(sheet === 'payout' ? 'اختر المستلم' : 'اختر المستأجر'); return; }
+    if (sheet === 'payout' && onOrder === null) { setErr('اختر السبب'); return; }
+    const ordered = onOrder !== false;
     setBusy(true);
     setErr(null);
     try {
@@ -113,10 +122,10 @@ const OhdaTrustee: React.FC = () => {
         const heldAfter = heldNow(currency) - minor;
         const to = toSelf ? await ensureSelfRecipient(ownerPhone) : other!;
         const commit = async () => {
-          await recordPayout({ trusteeId: id, recipientId: to.id, recipientName: to.name, amount: minor, currency, onOrder, note });
+          await recordPayout({ trusteeId: id, recipientId: to.id, recipientName: to.name, amount: minor, currency, onOrder: ordered, note });
         };
         const toTrustee = payoutNotice({
-          shop, recipientName: to.name, amount: minor, currency, onOrder, heldAfter, toShop: toSelf, day,
+          shop, recipientName: to.name, toHimself, amount: minor, currency, onOrder: ordered, heldAfter, toShop: toSelf, day,
         });
         if (!tell) {
           await commit();
@@ -177,7 +186,7 @@ const OhdaTrustee: React.FC = () => {
     void presentAlert({
       header: `ملاحظة: ${KIND_AR[h.kind]}`,
       message: 'تظهر عند كل صاحب عهدة تشمله هذه العملية.',
-      inputs: [{ name: 'note', type: 'textarea', value: h.note ?? '', placeholder: 'اكتب الملاحظة', attributes: { maxlength: NOTE_MAX } }],
+      inputs: [{ name: 'note', type: 'textarea', value: h.note ?? '', placeholder: 'اكتب الملاحظة', cssClass: 'ohda-note-box', attributes: { maxlength: NOTE_MAX } }],
       buttons: [
         { text: 'إلغاء', role: 'cancel' },
         {
@@ -239,7 +248,7 @@ const OhdaTrustee: React.FC = () => {
             <div key={h.id} className="club-h ohda-h">
               <div>
                 <b>{KIND_AR[h.kind]}{h.otherName ? ` · ${h.otherName}` : ''}</b>
-                {h.kind === 'payout' && <em className={h.on_order ? 'ohda-tag' : 'ohda-tag ohda-tag--asked'}>{h.on_order ? 'بتعليماته' : 'بطلب المستلم'}</em>}
+                {h.kind === 'payout' && <em className={h.on_order ? 'ohda-tag' : 'ohda-tag ohda-tag--asked'}>{payoutReason(h)}</em>}
                 <span>{lineDate(h.created_at)}{h.note ? ` — ${h.note}` : ''}</span>
                 {h.batch_id && (
                   <button type="button" className="ohda-note" onClick={() => editNote(h)}>
@@ -272,7 +281,7 @@ const OhdaTrustee: React.FC = () => {
               {(sheet === 'payout' || inKind === 'rent') && (
                 <IonItem>
                   <IonSelect label={sheet === 'payout' ? 'المستلم' : 'المستأجر'} labelPlacement="stacked" interface="action-sheet"
-                    placeholder="اختر" value={otherId} onIonChange={(e) => setOtherId(String(e.detail.value ?? ''))}>
+                    placeholder="اختر" value={otherId} onIonChange={(e) => chooseOther(String(e.detail.value ?? ''))}>
                     {options.map((o) => <IonSelectOption key={o.id} value={o.id}>{o.name}</IonSelectOption>)}
                   </IonSelect>
                 </IonItem>
@@ -288,20 +297,22 @@ const OhdaTrustee: React.FC = () => {
             </IonSegment>
             <IonList>
               <AmountInput value={amount} onChange={setAmount} currency={currency} />
-              <IonItem>
-                <IonInput label="ملاحظة (اختياري)" labelPlacement="stacked" value={note}
-                  onIonInput={(e) => setNote(e.detail.value ?? '')} />
-              </IonItem>
+              <NoteInput value={note} onChange={setNote} maxlength={NOTE_MAX} />
             </IonList>
             {sheet === 'payout' && (
               <div className="club-two ion-margin-top">
-                <IonButton className={onOrder ? 'club-btn' : 'club-btn-out'} fill={onOrder ? 'solid' : 'outline'} onClick={() => setOnOrder(true)}>
-                  بتعليمات المرسل
+                <IonButton className={onOrder ? 'club-btn' : 'club-btn-out'} fill={onOrder ? 'solid' : 'outline'} onClick={() => chooseReason(true)}>
+                  {reasons.true}
                 </IonButton>
-                <IonButton className={!onOrder ? 'club-btn' : 'club-btn-out'} fill={!onOrder ? 'solid' : 'outline'} onClick={() => setOnOrder(false)}>
-                  بطلب المستلم
+                <IonButton className={onOrder === false ? 'club-btn' : 'club-btn-out'} fill={onOrder === false ? 'solid' : 'outline'} onClick={() => chooseReason(false)}>
+                  {reasons.false}
                 </IonButton>
               </div>
+            )}
+            {sheet === 'payout' && otherId === id && onOrder === false && (
+              <IonNote color="medium" className="ohda-hint">
+                لسداد سجّلته من قبل على أنه رجع إلى الدرج: ينقص عهدته فقط. السداد الجديد من زر «سداد السلفة».
+              </IonNote>
             )}
             {sheet === 'payout' && amount.trim() && heldNow(currency) - toMinor(Number(amount)) < 0 && (
               <IonNote color="warning" className="ohda-hint">

@@ -1075,6 +1075,8 @@ ion-alert.mark-ask .alert-button.mark-yes { background: #1b8a2e; }
 .ohda-tag--asked { background: rgba(249, 168, 37, 0.18); }
 .ohda-hint { display: block; padding: 8px 4px; font-size: 0.85rem; line-height: 1.7; }
 
+/* Tall enough for a full note: !important because the alert's own scoped rule (37px) is more specific. */
+.ohda-note-box { min-height: 200px !important; overflow-y: auto; line-height: 1.6; }
 .ohda-ask { margin: 0 0 8px; font-weight: 800; }
 .ohda-note { justify-self: start; min-height: 40px; padding: 0; background: none; font: inherit; font-size: 0.85rem; font-weight: 800;
   color: var(--ion-color-primary); text-decoration: underline; text-underline-offset: 4px; }

@@ -4,7 +4,7 @@ import { periodRange, personReport, sectionReport, trusteeReport, type Movement 
 const at = (d: string) => new Date(`${d}T12:00:00`).getTime();
 const base: Movement = {
   kind: 'transfer', trusteeId: 'ali', trusteeName: 'علي', trusteeActive: true, otherId: null, otherName: null,
-  otherRole: null, amount: 0, held: 0, lent: 0, at: 0, note: null,
+  otherRole: null, reason: null, amount: 0, held: 0, lent: 0, at: 0, note: null,
 };
 const moveIn = (d: string, amount: number, x: Partial<Movement> = {}): Movement => ({ ...base, amount, held: amount, at: at(d), ...x });
 const moveOut = (d: string, amount: number, x: Partial<Movement> = {}): Movement =>

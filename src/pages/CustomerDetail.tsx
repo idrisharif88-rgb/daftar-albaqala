@@ -8,6 +8,7 @@ import {
   IonInfiniteScroll, IonInfiniteScrollContent,
   useIonAlert, useIonActionSheet,
 } from '@ionic/react';
+import NoteInput from '../components/NoteInput';
 import {
   documentTextOutline, createOutline, cartOutline, gridOutline,
   attachOutline, trashOutline, addOutline, documentOutline, closeOutline,
@@ -925,13 +926,7 @@ const CustomerDetail: React.FC = () => {
                 </IonText>
               </IonNote>
             )}
-            <IonItem>
-              <IonLabel position="stacked">ملاحظة (اختياري)</IonLabel>
-              <IonInput
-                value={note}
-                onIonInput={(e) => setNote(e.detail.value ?? '')}
-              />
-            </IonItem>
+            <NoteInput value={note} onChange={setNote} />
 
             {/* Files to pin to this entry (a product photo, the paper invoice,
                 proof of payment). Saved with the entry, not before it. */}
@@ -1092,13 +1087,7 @@ const CustomerDetail: React.FC = () => {
                 ))}
               </IonSelect>
             </IonItem>
-            <IonItem>
-              <IonLabel position="stacked">ملاحظة (اختياري)</IonLabel>
-              <IonInput
-                value={editNote}
-                onIonInput={(e) => setEditNote(e.detail.value ?? '')}
-              />
-            </IonItem>
+            <NoteInput value={editNote} onChange={setEditNote} />
 
             <IonNote color="medium" className="ion-padding-start">
               <IonText>
