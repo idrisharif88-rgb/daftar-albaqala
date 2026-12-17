@@ -5,15 +5,15 @@ import {
   useIonRouter, useIonToast, useIonViewWillEnter,
 } from '@ionic/react';
 import { add } from 'ionicons/icons';
+import AmountInput from '../../components/AmountInput';
 import SectionBar from '../pos/SectionBar';
 import { CURRENCIES, formatAmount, type CurrencyCode } from '../../data/currencies';
 import { toMinor } from '../../data/money';
-import { numericInput } from '../../lib/digits';
 import { onSyncComplete, runSync } from '../../data/sync';
 import type { Customer } from '../../data/customers';
 import { poolView, trusteeView, type PoolView } from './math';
 import {
-  borrow, listPeople, previewSplit, repay, trusteeFunds, usedCurrencies, type OhdaRole,
+  NOTE_MAX, borrow, listPeople, previewSplit, repay, trusteeFunds, usedCurrencies, type OhdaRole,
 } from './ohda';
 import PersonSheet from './PersonSheet';
 import { useOhdaCurrency } from './useOhdaCurrency';
@@ -52,6 +52,7 @@ const OhdaHome: React.FC = () => {
   // «أخذت سلفة» / «سداد السلفة»: amount → preview of the split → confirm.
   const [loanKind, setLoanKind] = useState<'loan' | 'repay' | null>(null);
   const [amount, setAmount] = useState('');
+  const [note, setNote] = useState('');
   const [preview, setPreview] = useState<{ id: string; name: string; amount: number }[]>([]);
   const [loanErr, setLoanErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -64,13 +65,14 @@ const OhdaHome: React.FC = () => {
       .catch(() => { setPreview([]); setLoanErr(loanKind === 'repay' ? 'المبلغ أكبر من السلفة' : 'لا يوجد أصحاب عهدة'); });
   }, [loanKind, minor, currency]);
 
+  const openLoan = (kind: 'loan' | 'repay') => { setAmount(''); setNote(''); setLoanKind(kind); };
+
   const saveLoan = async () => {
     if (!loanKind || busy || !(minor > 0) || loanErr) return;
     setBusy(true);
     try {
-      await (loanKind === 'loan' ? borrow(minor, currency) : repay(minor, currency));
+      await (loanKind === 'loan' ? borrow(minor, currency, note) : repay(minor, currency, note));
       setLoanKind(null);
-      setAmount('');
       void runSync();
       void presentToast({ message: loanKind === 'loan' ? 'تم تسجيل السلفة ✓' : 'تم تسجيل السداد ✓', duration: 1600, color: 'success' });
       await load();
@@ -89,6 +91,7 @@ const OhdaHome: React.FC = () => {
         <IonToolbar>
           <IonButtons slot="start"><IonButton routerLink="/settings">الإعدادات</IonButton></IonButtons>
           <IonTitle>العُهد</IonTitle>
+          <IonButtons slot="end"><IonButton routerLink="/ohda/report">تقرير</IonButton></IonButtons>
         </IonToolbar>
         <IonToolbar>
           <IonSegment value={tab} onIonChange={(e) => setTab((e.detail.value as Tab) ?? 'trustee')}>
@@ -109,7 +112,7 @@ const OhdaHome: React.FC = () => {
             )}
             <div className="ohda-pool">
               {/* Borrowed past the whole pool: say it plainly — «عليّ لهم», never a minus sign. */}
-              <span>{pool.cash < 0 ? 'عليّ لأصحاب العُهد فوق عُهدهم' : 'النقد الموجود عندك للعُهد'}</span>
+              <span>{pool.cash < 0 ? 'عليّ لأصحاب العُهد فوق عُهدهم' : 'المفروض في الدرج الآن'}</span>
               <b className={pool.cash < 0 ? 'ohda-red' : ''}>{fmt(Math.abs(pool.cash))}</b>
             </div>
             <div className="club-kpis">
@@ -119,9 +122,9 @@ const OhdaHome: React.FC = () => {
             </div>
             <div className="club-acts ohda-acts">
               <IonButton className="club-btn-out" fill="outline" disabled={funds.length === 0}
-                onClick={() => { setAmount(''); setLoanKind('loan'); }}>أخذت سلفة</IonButton>
+                onClick={() => openLoan('loan')}>أخذت سلفة</IonButton>
               <IonButton className="club-btn-out" fill="outline" disabled={!pool.lent}
-                onClick={() => { setAmount(''); setLoanKind('repay'); }}>سداد السلفة</IonButton>
+                onClick={() => openLoan('repay')}>سداد السلفة</IonButton>
             </div>
           </>
         )}
@@ -177,9 +180,11 @@ const OhdaHome: React.FC = () => {
             </IonToolbar>
           </IonHeader>
           <IonContent className="ion-padding">
+            <AmountInput label={`المبلغ (${CURRENCIES.find((d) => d.code === currency)?.shortAr})`}
+              value={amount} onChange={setAmount} currency={currency} />
             <IonItem>
-              <IonInput label={`المبلغ (${CURRENCIES.find((d) => d.code === currency)?.shortAr})`} labelPlacement="stacked"
-                inputmode="decimal" value={amount} onIonInput={(e) => setAmount(numericInput(e.detail.value ?? ''))} />
+              <IonInput label="ملاحظة (اختياري)" labelPlacement="stacked" maxlength={NOTE_MAX} value={note}
+                onIonInput={(e) => setNote(e.detail.value ?? '')} />
             </IonItem>
             <IonNote color="medium" className="ohda-hint">
               {loanKind === 'repay'

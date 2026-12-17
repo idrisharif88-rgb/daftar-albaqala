@@ -1875,3 +1875,27 @@ Device test on the Note 9 (2.7 (19), 13 tests) passed; the owner's 4 notes fixed
   after each sync, and on Settings → «تحقق من التحديث». A new version → bar «نسخة جديدة من التطبيق متاحة —
   تحديث» (`components/UpdateBar.tsx`). Contacts: the browser Contact Picker is used where it exists
   (Chrome on Android); iPhone/desktop have none → button hidden.
+
+## Status — CODE READY (Phase 52: «العُهد» reports, amounts in words, loan notes) (2026-12-17)
+- **«تقرير»** button on the section page (whole section) and on every sender / receiver / tenant page.
+  Routes `/ohda/report` and `/ohda/report/:id`. Filters: currency; الكل / هذا الشهر / الشهر الماضي / من – إلى.
+- **One document, two drawings:** `report.ts` (pure, tested) turns moves into a `ReportDoc`; the screen
+  (`OhdaReport.tsx`) and the PDF (`reportPdf.ts`) both draw it, so paper always equals the screen.
+- **`ohdaMovements()` starts from the ledger**, not from `ohda_entries`: a correction with no ohda row still
+  counts, so a report closes on the balance the sender's page shows. Loans never move a balance.
+- The whole-section report ends with how the cash is reached: مجموع العُهد − عليهم لك − سلف عليك.
+- **Print / send:** Android = print dialog / WhatsApp. Web = `lib/webPdf.ts`: an iPhone gets its share sheet
+  («طباعة» and WhatsApp are in it), a computer opens or downloads the PDF. ⚠️ iPhone opens that sheet only
+  straight from a tap, so the PDF is built as soon as the report shows, before the tap.
+- `pdfPages.ts`: each page becomes a JPEG and frees its bitmap at once (a long report ran to 9 MB a page).
+- **Amounts in words:** `components/AmountInput.tsx` (ohda sheets so far): under the field, the digits grouped and
+  coloured by place (three colours: hundreds, thousands, hundred-thousands; `lib/amountDigits.ts`) and the amount
+  in plain words in its own currency, fraction included (`amountInWords`).
+- **Loan notes:** a note on «أخذت سلفة» / «سداد السلفة», and «إضافة / تعديل الملاحظة» on old ones in the sender's
+  history. The ONLY editable field in `ohda_entries` (amount and date never change); the whole batch shares it.
+  On the wire '' = clear it, missing = no change. No migration. ⚠️ Deploy the SERVER before the app: an old
+  server accepts the row and ignores the note, so the phone would think it was saved.
+- **Renamed** «النقد الموجود عندك للعُهد» → «المفروض في الدرج الآن» (he could not tell what the old name meant).
+- **iPhone tabs:** the white square over the selected tab (club + ohda headers) is gone — in ios mode the
+  segment indicator is a full box, not Android's thin line.
+- Checked in Chromium (ios mode, real SQLite, sample data). ⏳ Not yet on a real iPhone or the Note 9.

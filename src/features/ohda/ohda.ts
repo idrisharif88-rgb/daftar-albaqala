@@ -4,6 +4,7 @@ import { deviceLabel } from '../../data/deviceUser';
 import { kickReminders } from '../../data/reminders';
 import { BASE_CURRENCY, isCurrencyCode, type CurrencyCode } from '../../data/currencies';
 import type { Customer } from '../../data/customers';
+import type { Movement } from './report';
 import { splitLoan, splitRepay, type Share, type TrusteeFunds } from './math';
 
 // «العُهد» data (Phase 50).
@@ -36,6 +37,8 @@ export interface OhdaEntry {
 
 const KINDS: readonly OhdaKind[] = ['transfer', 'rent', 'payout', 'loan', 'repay'];
 const COLS = 'id, kind, trustee_id, counterpart_id, transaction_id, on_order, amount, currency, batch_id, note, created_at';
+/** The server's VARCHAR(255). */
+export const NOTE_MAX = 255;
 const nowIso = () => new Date().toISOString();
 
 function fromRow(r: Record<string, unknown>): OhdaEntry {
@@ -264,6 +267,22 @@ export async function repay(amount: number, currency: CurrencyCode, note?: strin
   return writeBatch('repay', splitRepay(amount, funds), currency, note?.trim() || null);
 }
 
+/**
+ * The note of a loan or a repayment, added or changed later. The one thing in
+ * this table that may change: amounts and dates stay as written. One loan is
+ * split over several senders, so every line of the batch gets the same note.
+ * A cleared note is kept as '' (not NULL): the server takes '' as «remove it»
+ * and NULL as «this phone has nothing to say».
+ */
+export async function setLoanNote(batchId: string, note: string): Promise<void> {
+  const db = await getDB();
+  await db.run(
+    `UPDATE ohda_entries SET note = ?, synced = 0 WHERE batch_id = ? AND kind IN ('loan', 'repay')`,
+    [note.trim().slice(0, NOTE_MAX), batchId],
+  );
+  await persist();
+}
+
 /** Preview of a loan / repayment before it is saved. */
 export async function previewSplit(kind: 'loan' | 'repay', amount: number, currency: CurrencyCode) {
   const funds = await trusteeFunds(currency);
@@ -313,6 +332,47 @@ export async function personArchive(personId: string): Promise<OhdaLine[]> {
   }));
 }
 
+// ---- Reports (report.ts) ----
+
+/**
+ * Every move in one currency, oldest first. It starts from the LEDGER, not
+ * from ohda_entries, so a report always closes on the balance the sender's
+ * page shows — including a correction that has no ohda row of its own.
+ */
+export async function ohdaMovements(currency: CurrencyCode): Promise<Movement[]> {
+  const db = await getDB();
+  const ledger = await db.query(
+    `SELECT t.type, t.amount, t.occurred_at AS at, COALESCE(o.note, CASE WHEN o.id IS NULL THEN t.note END) AS note,
+            o.kind, c.id AS trustee_id, c.name AS trustee_name, c.deleted_at AS gone,
+            p.id AS other_id, p.name AS other_name, p.role AS other_role
+       FROM transactions t
+       JOIN customers c ON c.id = t.customer_id
+       LEFT JOIN ohda_entries o ON o.transaction_id = t.id
+       LEFT JOIN customers p ON p.id = o.counterpart_id
+      WHERE c.role = 'trustee' AND t.currency = ?`,
+    [currency],
+  );
+  const loans = await db.query(
+    `SELECT o.kind, o.amount, o.created_at AS at, o.note, c.id AS trustee_id, c.name AS trustee_name, c.deleted_at AS gone
+       FROM ohda_entries o JOIN customers c ON c.id = o.trustee_id
+      WHERE o.kind IN ('loan', 'repay') AND o.currency = ?`,
+    [currency],
+  );
+  const toMovement = (r: Record<string, unknown>): Movement => {
+    const amount = Number(r.amount);
+    const kind = (KINDS as readonly string[]).includes(String(r.kind)) ? (r.kind as OhdaKind) : 'ledger';
+    return {
+      kind, amount, at: new Date(String(r.at)).getTime(), note: (r.note as string | null) ?? null,
+      trusteeId: String(r.trustee_id), trusteeName: String(r.trustee_name), trusteeActive: r.gone == null,
+      otherId: (r.other_id as string | null) ?? null, otherName: (r.other_name as string | null) ?? null,
+      otherRole: r.other_role === 'recipient' || r.other_role === 'tenant' ? r.other_role : null,
+      held: r.type === 'payment' ? amount : r.type === 'debt' ? -amount : 0,
+      lent: kind === 'loan' ? amount : kind === 'repay' ? -amount : 0,
+    };
+  };
+  return [...(ledger.values ?? []), ...(loans.values ?? [])].map(toMovement).sort((a, b) => a.at - b.at);
+}
+
 // ---- Sync helpers (src/data/sync.ts) ----
 
 /** On the wire: amount in MAJOR units. */
@@ -327,13 +387,19 @@ export async function getDirtyOhda(): Promise<WireOhdaEntry[]> {
   });
 }
 
-export async function markOhdaSynced(ids: string[]): Promise<void> {
-  if (ids.length === 0) return;
+/** Guarded by the note: one edited again DURING the push stays unsynced. */
+export async function markOhdaSynced(sent: Pick<OhdaEntry, 'id' | 'note'>[]): Promise<void> {
+  if (sent.length === 0) return;
   const db = await getDB();
-  for (const id of ids) await db.run('UPDATE ohda_entries SET synced = 1 WHERE id = ?', [id]);
+  for (const e of sent) {
+    await db.run(`UPDATE ohda_entries SET synced = 1 WHERE id = ? AND COALESCE(note, '') = ?`, [e.id, e.note ?? '']);
+  }
 }
 
-/** Apply a pulled row: append-only, so insert if new and never overwrite. */
+/**
+ * Apply a pulled row: append-only, so insert if new and never overwrite —
+ * except a loan's note (setLoanNote), unless this phone has its own unsent one.
+ */
 export async function applyServerOhda(e: OhdaEntry, deleted = false): Promise<void> {
   const db = await getDB();
   // Deleted in the Watcher (032): the phone drops its copy too.
@@ -346,4 +412,7 @@ export async function applyServerOhda(e: OhdaEntry, deleted = false): Promise<vo
     [e.id, e.kind, e.trustee_id, e.counterpart_id, e.transaction_id,
       e.on_order === null ? null : e.on_order ? 1 : 0, e.amount, e.currency, e.batch_id, e.note, e.created_at],
   );
+  if (e.kind === 'loan' || e.kind === 'repay') {
+    await db.run('UPDATE ohda_entries SET note = ? WHERE id = ? AND synced = 1', [e.note, e.id]);
+  }
 }

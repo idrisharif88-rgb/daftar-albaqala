@@ -485,8 +485,21 @@ router.post(
         const [existsRows] = await conn.query('SELECT user_id FROM ohda_entries WHERE id = ?', [id]);
         const existing = (existsRows as Row[])[0];
         if (existing) {
-          if (existing.user_id === req.userId) result.ohda_entries.accepted.push(id);
-          else result.ohda_entries.rejected.push({ id, reason: 'foreign_owner' });
+          if (existing.user_id !== req.userId) {
+            result.ohda_entries.rejected.push({ id, reason: 'foreign_owner' });
+            continue;
+          }
+          // Append-only, with one exception: the note of a loan or a repayment
+          // may be written later. '' clears it; a missing note says nothing
+          // (a phone resending an old row must not erase a newer note).
+          if (loan && typeof o.note === 'string') {
+            await conn.query(
+              `UPDATE ohda_entries SET note = ?
+                WHERE id = ? AND user_id = ? AND kind IN ('loan', 'repay') AND deleted_at IS NULL`,
+              [note, id, req.userId]
+            );
+          }
+          result.ohda_entries.accepted.push(id);
           continue;
         }
 

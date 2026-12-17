@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { amountToArabicWords, numberToArabicWords, tafqeetBaseMinor } from './tafqeet';
+import { amountInWords, amountToArabicWords, numberToArabicWords, tafqeetBaseMinor } from './tafqeet';
 import { toMinor } from '../data/money';
 
 // The words go out to contacts as the check on the digits, so the grammar has
@@ -66,5 +66,20 @@ describe('amountToArabicWords', () => {
 describe('tafqeetBaseMinor', () => {
   it('takes the minor units the app stores', () => {
     expect(tafqeetBaseMinor(toMinor(34000))).toBe('أربعة وثلاثون ألف ريال');
+  });
+});
+
+describe('amountInWords', () => {
+  it('counts each currency in its own shapes', () => {
+    expect(amountInWords(toMinor(34000), 'YER')).toBe('أربعة وثلاثون ألف ريال');
+    expect(amountInWords(toMinor(5), 'USD')).toBe('خمسة دولارات');
+    expect(amountInWords(toMinor(2), 'GOLD')).toBe('جرامان');
+    expect(amountInWords(toMinor(15), 'SAR')).toBe('خمسة عشر ريالاً سعودياً');
+  });
+
+  it('never rounds a fraction away', () => {
+    expect(amountInWords(toMinor(10.5), 'USD')).toBe('عشرة دولارات وخمسون سنتاً');
+    expect(amountInWords(toMinor(0.25), 'USD')).toBe('خمسة وعشرون سنتاً');
+    expect(amountInWords(toMinor(3.5), 'GOLD')).toBe('ثلاثة جرامات وخمسون من المئة');
   });
 });

@@ -82,6 +82,35 @@ describe('ohda entries sync', () => {
     assert.equal(Number((tx as { n: number }[])[0].n), 2);
   });
 
+  test('only the note of a loan can be written later, and only by its owner', async () => {
+    const { trustee, transfer } = await seedBook();
+    const loan = { id: randomUUID(), kind: 'repay', trustee_id: trustee.id, amount: 250, currency: 'USD',
+      batch_id: randomUUID(), created_at: T };
+    await push(tokenA, { ohda_entries: [loan] });
+    const noteOf = async (id: string) => {
+      const [rows] = await pool.query('SELECT note, amount FROM ohda_entries WHERE id = ?', [id]);
+      return (rows as { note: string | null; amount: string }[])[0];
+    };
+
+    const edit = await push(tokenA, { ohda_entries: [{ ...loan, amount: 999, note: 'نقداً' }] });
+    assert.deepEqual(edit.body.ohda_entries.accepted, [loan.id]);
+    assert.equal((await noteOf(loan.id)).note, 'نقداً');
+    assert.equal(Number((await noteOf(loan.id)).amount), 250);
+    const pull = await request(app).get('/sync/pull').set(AUTH(tokenA));
+    assert.equal(pull.body.ohda_entries.find((o: { id: string }) => o.id === loan.id).note, 'نقداً');
+
+    await push(tokenA, { ohda_entries: [loan] }); // an old copy, no note
+    assert.equal((await noteOf(loan.id)).note, 'نقداً');
+    const other = await push(tokenB, { ohda_entries: [{ ...loan, note: 'غريب' }] });
+    assert.equal(other.body.ohda_entries.rejected[0].reason, 'foreign_owner');
+    assert.equal((await noteOf(loan.id)).note, 'نقداً');
+    await push(tokenA, { ohda_entries: [{ ...loan, note: '' }] });
+    assert.equal((await noteOf(loan.id)).note, null);
+
+    await push(tokenA, { ohda_entries: [{ ...transfer, note: 'تعديل' }] }); // a ledger move stays as written
+    assert.equal((await noteOf(transfer.id)).note, null);
+  });
+
   test('tenant isolation: another owner can neither reuse an id nor point at these contacts', async () => {
     const { trustee, transfer } = await seedBook();
     const reuse = await push(tokenB, { ohda_entries: [transfer] });

@@ -60,18 +60,30 @@ export function wrapText(
   return lines;
 }
 
-/** The pages as one PDF (base64, no data: prefix). jsPDF loads on demand so it
- *  stays out of the startup bundle. */
+/** A finished page as a JPEG, with its bitmap released at once (~9 MB each:
+ *  a long report that kept them all would run an iPhone out of canvas memory). */
+export function pageImage(c: HTMLCanvasElement): string {
+  const image = c.toDataURL('image/jpeg', 0.92);
+  c.width = 0;
+  c.height = 0;
+  return image;
+}
+
+/** The pages as one PDF (base64, no data: prefix). */
 export async function pdfFromPages(pages: HTMLCanvasElement[]): Promise<string> {
+  return pdfFromImages(pages.map(pageImage));
+}
+
+/** Page images as one PDF. jsPDF loads on demand so it stays out of the
+ *  startup bundle. */
+export async function pdfFromImages(images: string[]): Promise<string> {
   const { jsPDF } = await import('jspdf');
   const pdf = new jsPDF({ unit: 'pt', format: 'a4', compress: true });
   const w = pdf.internal.pageSize.getWidth();
   const h = pdf.internal.pageSize.getHeight();
-  pages.forEach((c, i) => {
+  images.forEach((image, i) => {
     if (i > 0) pdf.addPage();
-    pdf.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, w, h);
-    c.width = 0; // release the bitmap now rather than waiting on GC
-    c.height = 0;
+    pdf.addImage(image, 'JPEG', 0, 0, w, h);
   });
   return pdf.output('datauristring').split(',')[1];
 }

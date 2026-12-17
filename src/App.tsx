@@ -31,6 +31,7 @@ import ClubMember from './features/club/ClubMember';
 import OhdaHome from './features/ohda/OhdaHome';
 import OhdaTrustee from './features/ohda/OhdaTrustee';
 import OhdaPerson from './features/ohda/OhdaPerson';
+import OhdaReport from './features/ohda/OhdaReport';
 import ClubPackages from './features/club/ClubPackages';
 import Settings from './pages/Settings';
 import Login from './pages/Login';
@@ -310,6 +311,12 @@ const Routes: React.FC = () => {
         </Route>
         <Route exact path="/ohda/person/:id">
           {ledger(<OhdaPerson />)}
+        </Route>
+        <Route exact path="/ohda/report">
+          {ledger(<OhdaReport />)}
+        </Route>
+        <Route exact path="/ohda/report/:id">
+          {ledger(<OhdaReport />)}
         </Route>
         {/* The owner's own notebook — no other account can reach it. */}
         <Route exact path="/notebook">

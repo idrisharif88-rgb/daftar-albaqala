@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
-  IonBackButton, IonButtons, IonContent, IonHeader, IonPage, IonTitle, IonToolbar, useIonViewWillEnter,
+  IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonPage, IonTitle, IonToolbar, useIonViewWillEnter,
 } from '@ionic/react';
 import { formatAmount, type CurrencyCode } from '../../data/currencies';
 import type { Customer } from '../../data/customers';
@@ -34,6 +34,7 @@ const OhdaPerson: React.FC = () => {
         <IonToolbar>
           <IonButtons slot="start"><IonBackButton defaultHref="/ohda" text="" /></IonButtons>
           <IonTitle>{person?.name ?? ''}</IonTitle>
+          <IonButtons slot="end"><IonButton routerLink={`/ohda/report/${id}`}>تقرير</IonButton></IonButtons>
         </IonToolbar>
       </IonHeader>
       <IonContent>
