@@ -87,6 +87,18 @@ export function splitRepay(amount: number, trustees: Pick<TrusteeFunds, 'id' | '
   return trustees.map((t, i) => ({ id: t.id, amount: parts[i] })).filter((s) => s.amount > 0);
 }
 
+/**
+ * The shop repays `amount` of its loan straight into the sender's hand. The
+ * cash never returns to the drawer, so it also leaves his عهدة: returns how
+ * much does. Less than `amount` only when the shop had borrowed beyond what it
+ * held for him — that part was never in his عهدة to begin with.
+ */
+export function handedOver(amount: number, t: Pick<TrusteeFunds, 'held' | 'lent'>): number {
+  if (!Number.isInteger(amount) || amount <= 0) throw new Error('amount must be a positive integer');
+  if (amount > t.lent) throw new Error('repayment is larger than the loan');
+  return Math.min(amount, Math.max(0, t.held));
+}
+
 /** What one sender's page says, in numbers. */
 export interface TrusteeView {
   /** Money still held for him; 0 when he owes the shop. */
@@ -116,13 +128,19 @@ export interface PoolView {
   owedToShop: number;
   /** What the shop has borrowed and not repaid. */
   lent: number;
-  /** Cash of theirs that should be in the drawer: held − owed − lent. */
+  /** Cash of theirs that should be in the drawer: held − owed − lent, never below 0. */
   cash: number;
+  /** Below 0, part 1: paid from the shop's own pocket for senders who owe it. */
+  pocket: number;
+  /** Below 0, part 2: borrowed beyond everything held for them. */
+  overLent: number;
 }
 
 export function poolView(trustees: TrusteeFunds[]): PoolView {
   const held = trustees.reduce((a, t) => a + Math.max(0, t.held), 0);
   const owedToShop = trustees.reduce((a, t) => a + Math.max(0, -t.held), 0);
   const lent = trustees.reduce((a, t) => a + Math.max(0, t.lent), 0);
-  return { held, owedToShop, lent, cash: held - owedToShop - lent };
+  const cash = held - owedToShop - lent;
+  const overLent = Math.max(0, lent - held);
+  return { held, owedToShop, lent, cash: Math.max(0, cash), overLent, pocket: Math.max(0, -cash - overLent) };
 }

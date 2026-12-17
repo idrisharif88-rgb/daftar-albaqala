@@ -1,6 +1,7 @@
 import {
   FONT, MARGIN, PAGE_H, PAGE_W, ensureFonts, newPage, pageImage, pdfFromImages, wrapText,
 } from '../pos/pdfPages';
+import { arabicDate } from '../club/messages';
 import { localDay } from './messages';
 import type { ReportCell, ReportDoc, ReportTable } from './report';
 
@@ -90,7 +91,8 @@ export async function buildReportPdf(doc: ReportDoc, shopName: string): Promise<
   put(doc.title, RIGHT, y, 50, true); y += 74;
   if (shopName.trim()) { put(shopName.trim(), RIGHT, y, 32, true); y += 48; }
   put(doc.subtitle, RIGHT, y, 28); y += 42;
-  put(`تاريخ الطباعة: \u2066${localDay()}\u2069`, RIGHT, y, 28); y += 62;
+  // The month in words: an iPhone's canvas reorders «2026-12-17» inside Arabic.
+  put(`تاريخ الطباعة: ${arabicDate(localDay())}`, RIGHT, y, 28); y += 62;
 
   doc.tables.forEach(drawTable);
 

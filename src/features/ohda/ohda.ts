@@ -5,7 +5,7 @@ import { kickReminders } from '../../data/reminders';
 import { BASE_CURRENCY, isCurrencyCode, type CurrencyCode } from '../../data/currencies';
 import type { Customer } from '../../data/customers';
 import type { Movement } from './report';
-import { splitLoan, splitRepay, type Share, type TrusteeFunds } from './math';
+import { handedOver, splitLoan, splitRepay, type Share, type TrusteeFunds } from './math';
 
 // «العُهد» data (Phase 50).
 //   trustee   = a contact with role 'trustee' — a sender abroad
@@ -184,31 +184,38 @@ function assertAmount(amount: number) {
   if (!Number.isInteger(amount) || amount <= 0) throw new Error('المبلغ يجب أن يكون أكبر من صفر');
 }
 
-/** One ledger entry + its ohda row, atomically. */
-async function writeMove(line: LedgerLine, entry: Omit<OhdaEntry, 'id' | 'transaction_id' | 'created_at' | 'amount' | 'currency'>) {
-  assertAmount(line.amount);
-  const db = await getDB();
-  const txnId = uuidv4();
+type MoveDetails = Omit<OhdaEntry, 'id' | 'transaction_id' | 'created_at' | 'amount' | 'currency'>;
+
+/** The two statements of one move: the ledger entry, then its ohda row. */
+function moveStatements(line: LedgerLine, entry: MoveDetails, now: string, recordedBy: string | null) {
+  const transactionId = uuidv4();
   const entryId = uuidv4();
-  const now = nowIso();
-  const recordedBy = await deviceLabel();
-  await db.executeSet([
+  const set = [
     {
       statement: `INSERT INTO transactions
          (id, customer_id, type, amount, currency, note, occurred_at, created_at, recorded_by, synced)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
-      values: [txnId, line.customerId, line.type, line.amount, line.currency, line.note, now, now, recordedBy],
+      values: [transactionId, line.customerId, line.type, line.amount, line.currency, line.note, now, now, recordedBy],
     },
     {
       statement: `INSERT INTO ohda_entries (${COLS}, synced) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
-      values: [entryId, entry.kind, entry.trustee_id, entry.counterpart_id, txnId,
+      values: [entryId, entry.kind, entry.trustee_id, entry.counterpart_id, transactionId,
         entry.on_order === null ? null : entry.on_order ? 1 : 0,
         line.amount, line.currency, entry.batch_id, entry.note, now],
     },
-  ], true);
+  ];
+  return { transactionId, entryId, set };
+}
+
+/** One ledger entry + its ohda row, atomically. */
+async function writeMove(line: LedgerLine, entry: MoveDetails) {
+  assertAmount(line.amount);
+  const db = await getDB();
+  const { transactionId, entryId, set } = moveStatements(line, entry, nowIso(), await deviceLabel());
+  await db.executeSet(set, true);
   await persist();
   kickReminders();
-  return { transactionId: txnId, entryId };
+  return { transactionId, entryId };
 }
 
 /** Money comes in for a sender: a transfer he sent, or rent collected for him. */
@@ -226,7 +233,10 @@ export async function recordIn(input: {
   );
 }
 
-/** Money goes out of a sender's عهدة to a receiver. May take him below 0. */
+/**
+ * Money goes out of a sender's عهدة to a receiver — who may be the sender
+ * himself (recipientId = trusteeId). May take him below 0.
+ */
 export async function recordPayout(input: {
   trusteeId: string; recipientId: string; recipientName: string; amount: number; currency: CurrencyCode;
   onOrder: boolean; note?: string | null;
@@ -260,11 +270,45 @@ export async function borrow(amount: number, currency: CurrencyCode, note?: stri
   return writeBatch('loan', splitLoan(amount, funds), currency, note?.trim() || null);
 }
 
-/** The shop repays, back to whom it borrowed from (math.splitRepay). */
+/** The shop puts the money back in the drawer, for whom it borrowed from (math.splitRepay). */
 export async function repay(amount: number, currency: CurrencyCode, note?: string | null) {
   assertAmount(amount);
   const funds = await trusteeFunds(currency);
   return writeBatch('repay', splitRepay(amount, funds), currency, note?.trim() || null);
+}
+
+/**
+ * The shop repays ONE sender into his own hand: the loan goes down, and what
+ * leaves his عهدة (math.handedOver) is a payout to himself. One transaction —
+ * the book must never hold the repayment without the money having left.
+ */
+export async function repayTo(input: {
+  trusteeId: string; amount: number; currency: CurrencyCode; note?: string | null;
+}): Promise<void> {
+  assertAmount(input.amount);
+  const funds = (await trusteeFunds(input.currency)).find((f) => f.id === input.trusteeId);
+  if (!funds) throw new Error('صاحب العهدة غير موجود');
+  if (input.amount > funds.lent) throw new Error('المبلغ أكبر من سلفته عندك');
+  const out = handedOver(input.amount, funds);
+  const note = input.note?.trim() || null;
+  const now = nowIso();
+  const db = await getDB();
+  const set = [{
+    statement: `INSERT INTO ohda_entries (${COLS}, synced) VALUES (?, 'repay', ?, NULL, NULL, NULL, ?, ?, ?, ?, ?, 0)`,
+    values: [uuidv4(), input.trusteeId, input.amount, input.currency, uuidv4(), note, now] as unknown[],
+  }];
+  if (out > 0) {
+    const words = 'سداد سلفة سُلّم له';
+    set.push(...moveStatements(
+      { customerId: input.trusteeId, type: 'debt', amount: out, currency: input.currency, note: [words, note].filter(Boolean).join(' — ') },
+      { kind: 'payout', trustee_id: input.trusteeId, counterpart_id: input.trusteeId, on_order: true, batch_id: null,
+        note: [words, note].filter(Boolean).join(' — ') },
+      now, await deviceLabel(),
+    ).set);
+  }
+  await db.executeSet(set, true);
+  await persist();
+  kickReminders();
 }
 
 /**

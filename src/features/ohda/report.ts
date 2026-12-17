@@ -52,7 +52,7 @@ export interface ReportDoc {
 }
 
 const KIND_AR: Record<Movement['kind'], string> = {
-  transfer: 'حوالة', rent: 'إيجار', payout: 'صرف', loan: 'سلفة للمتجر', repay: 'سداد سلفة', ledger: 'قيد في الدفتر',
+  transfer: 'حوالة', rent: 'إيجار', payout: 'صرف', loan: 'سلفة لي', repay: 'سداد سلفة', ledger: 'قيد في الدفتر',
 };
 
 export function periodRange(key: PeriodKey, custom: Period, now = new Date()): Period {
@@ -79,6 +79,8 @@ const money = (minor: number) => cell(formatMinor(minor));
 const standing = (minor: number) => (minor < 0 ? cell(`عليه ${formatMinor(-minor)}`, 'red') : money(minor));
 const sum = (list: Movement[], pick: (m: Movement) => number) => list.reduce((a, m) => a + pick(m), 0);
 const subtitle = (p: Period, currency: CurrencyCode) => `${periodLabel(p)} · ${currencyDef(currency).longAr}`;
+const takenOf = (l: Movement[]) => sum(l, (m) => Math.max(0, m.lent));
+const repaidOf = (l: Movement[]) => sum(l, (m) => Math.max(0, -m.lent));
 const day = (at: number) => localDay(new Date(at));
 
 /** The moves before the period, inside it, and everything up to its end. */
@@ -147,19 +149,39 @@ export function sectionReport(all: Movement[], period: Period, currency: Currenc
     ],
   };
 
+  const borrowers = people.filter((p) => p.lent !== 0 || p.inside.some((m) => m.lent !== 0));
+  const loans: ReportTable | null = borrowers.length === 0 ? null : {
+    heading: 'السلف التي أخذتها',
+    columns: [
+      { title: 'من عهدة', weight: 3 },
+      ...(opening ? [{ title: 'سلفة سابقة', weight: 2, num: true }] : []),
+      { title: 'أخذت', weight: 2, num: true },
+      { title: 'سددت', weight: 2, num: true },
+      { title: 'الباقي عليك', weight: 2, num: true },
+    ],
+    rows: borrowers.map((p) => [
+      cell(p.name), ...(opening ? [money(p.lent - sum(p.inside, (m) => m.lent))] : []),
+      money(takenOf(p.inside)), money(repaidOf(p.inside)), money(p.lent),
+    ]),
+    total: [
+      cell('المجموع'), ...(opening ? [money(sum(before, (m) => m.lent))] : []),
+      money(takenOf(inside)), money(repaidOf(inside)), money(sum(upTo, (m) => m.lent)),
+    ],
+  };
+
   const pool = poolView(people);
   return {
     title: 'تقرير العُهد',
     subtitle: subtitle(period, currency),
-    tables: [senders, peopleTable(inside, 'recipient'), peopleTable(inside, 'tenant')]
+    tables: [senders, loans, peopleTable(inside, 'recipient'), peopleTable(inside, 'tenant')]
       .filter((t): t is ReportTable => t !== null),
     summary: people.length === 0 ? [] : [
       { label: 'مجموع العُهد', value: formatMinor(pool.held) },
       { label: 'ناقص: عليهم لك', value: formatMinor(pool.owedToShop) },
       { label: 'ناقص: سلف عليك', value: formatMinor(pool.lent) },
-      pool.cash < 0
-        ? { label: 'عليك لأصحاب العُهد فوق عُهدهم', value: formatMinor(-pool.cash) }
-        : { label: 'المفروض في الدرج الآن', value: formatMinor(pool.cash) },
+      ...(pool.pocket ? [{ label: 'زائد: دفعته من جيبك عمّن عليهم لك', value: formatMinor(pool.pocket) }] : []),
+      ...(pool.overLent ? [{ label: 'زائد: أخذته فوق عُهدهم', value: formatMinor(pool.overLent) }] : []),
+      { label: 'المفروض في الدرج الآن', value: formatMinor(pool.cash) },
     ],
   };
 }
@@ -196,7 +218,11 @@ export function trusteeReport(
     summary: [
       { label: 'مجموع الاستلام', value: formatMinor(sum(inside, (m) => Math.max(0, m.held))) },
       { label: 'مجموع الصرف', value: formatMinor(sum(inside, (m) => Math.max(0, -m.held))) },
-      ...(v.lent ? [{ label: 'سلفة أخذها المتجر منه', value: formatMinor(v.lent) }] : []),
+      ...(upTo.some((m) => m.lent !== 0) ? [
+        { label: 'سلف أخذها المتجر منه', value: formatMinor(takenOf(upTo)) },
+        { label: 'سدد منها', value: formatMinor(repaidOf(upTo)) },
+        { label: 'الباقي له على المتجر', value: formatMinor(v.lent) },
+      ] : []),
       v.owesShop
         ? { label: 'عليه للمتجر', value: formatMinor(v.owesShop) }
         : { label: 'المتبقي من عهدته', value: formatMinor(v.held) },

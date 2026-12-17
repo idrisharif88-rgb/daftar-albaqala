@@ -1895,6 +1895,14 @@ Device test on the Note 9 (2.7 (19), 13 tests) passed; the owner's 4 notes fixed
   history. The ONLY editable field in `ohda_entries` (amount and date never change); the whole batch shares it.
   On the wire '' = clear it, missing = no change. No migration. ⚠️ Deploy the SERVER before the app: an old
   server accepts the row and ignores the note, so the phone would think it was saved.
+- **Where a سداد went (52.1, from the owner's own book):** he repaid قايد 200,000 into his hand, but «سداد السلفة»
+  meant «back in the drawer», so the app expected 190,000 he did not have. The sheet now asks, with no default:
+  «رجع إلى الدرج» (`repay`, split over all) or «سلّمته لصاحبه» (`repayTo`: one sender, a repay + a payout to himself
+  in one transaction, `math.handedOver`). A payout to the sender himself has counterpart_id = trustee_id; صرف offers
+  «… نفسه (صاحب العهدة)» too, which is how an OLD repayment is corrected.
+- **Drawer never below 0:** `poolView` splits the gap into `pocket` (paid for those who owe) and `overLent`.
+- Reports show loans taken / repaid / left. The PDF date is in words: an iPhone's canvas ignores the direction
+  marks and reordered «2026-12-17» (the POS day report still has that line).
 - **Renamed** «النقد الموجود عندك للعُهد» → «المفروض في الدرج الآن» (he could not tell what the old name meant).
 - **iPhone tabs:** the white square over the selected tab (club + ohda headers) is gone — in ios mode the
   segment indicator is a full box, not Android's thin line.

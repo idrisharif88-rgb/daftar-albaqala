@@ -35,7 +35,7 @@ const SELF = '__self__';
 const digits = (p: string) => p.replace(/[^\d+]/g, '');
 
 const KIND_AR: Record<OhdaLine['kind'], string> = {
-  transfer: 'حوالة', rent: 'إيجار', payout: 'صرف', loan: 'سلفة للمتجر', repay: 'سداد سلفة',
+  transfer: 'حوالة', rent: 'إيجار', payout: 'صرف', loan: 'سلفة لي', repay: 'سداد سلفة',
 };
 
 const OhdaTrustee: React.FC = () => {
@@ -95,7 +95,9 @@ const OhdaTrustee: React.FC = () => {
     if (!(minor > 0)) { setErr('أدخل مبلغاً صحيحاً'); return; }
     const toSelf = sheet === 'payout' && (otherId === SELF || (!!selfRow && otherId === selfRow.id));
     const needsOther = sheet === 'payout' || inKind === 'rent';
-    const other = [...recipients, ...tenants].find((x) => x.id === otherId) ?? null;
+    // «قايد نفسه»: his own money handed to him.
+    const toHimself = sheet === 'payout' && otherId === person.id;
+    const other = toHimself ? person : [...recipients, ...tenants].find((x) => x.id === otherId) ?? null;
     if (needsOther && !toSelf && !other) { setErr(sheet === 'payout' ? 'اختر المستلم' : 'اختر المستأجر'); return; }
     setBusy(true);
     setErr(null);
@@ -118,8 +120,9 @@ const OhdaTrustee: React.FC = () => {
         });
         if (!tell) {
           await commit();
-        } else if (toSelf) {
-          // No receipt to himself: only the sender is told, and the move hangs on it.
+        } else if (toSelf || toHimself) {
+          // Receiver and teller (or receiver and sender) are one person: only
+          // the sender is told, once, and the move hangs on it.
           recorded = await notifyContact({
             customerId: id, type: 'debt', amount: minor, currency, note: '', commit,
             compose: () => toTrustee, header: forTrustee,
@@ -193,6 +196,7 @@ const OhdaTrustee: React.FC = () => {
   const options = sheet === 'payout'
     ? [
       ...(ownerPhone ? [{ id: selfRow?.id ?? SELF, name: 'أنا (صاحب المحل)' }] : []),
+      ...(person ? [{ id: person.id, name: `${person.name} نفسه (صاحب العهدة)` }] : []),
       ...recipients.filter((r) => r.id !== selfRow?.id),
     ]
     : tenants;

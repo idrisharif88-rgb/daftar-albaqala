@@ -82,6 +82,17 @@ describe('ohda entries sync', () => {
     assert.equal(Number((tx as { n: number }[])[0].n), 2);
   });
 
+  test('a repayment handed to the sender himself: he is the receiver of his own payout', async () => {
+    const { trustee } = await seedBook();
+    const base = { trustee_id: trustee.id, amount: 200, currency: 'USD', created_at: T };
+    const out = txn(trustee.id, 'debt', 200);
+    const repay = { ...base, id: randomUUID(), kind: 'repay', batch_id: randomUUID() };
+    const payout = { ...base, id: randomUUID(), kind: 'payout', counterpart_id: trustee.id, transaction_id: out.id, on_order: true };
+    const res = await push(tokenA, { transactions: [out], ohda_entries: [repay, payout] });
+    assert.deepEqual(res.body.ohda_entries.rejected, []);
+    assert.deepEqual(res.body.ohda_entries.accepted, [repay.id, payout.id]);
+  });
+
   test('only the note of a loan can be written later, and only by its owner', async () => {
     const { trustee, transfer } = await seedBook();
     const loan = { id: randomUUID(), kind: 'repay', trustee_id: trustee.id, amount: 250, currency: 'USD',
