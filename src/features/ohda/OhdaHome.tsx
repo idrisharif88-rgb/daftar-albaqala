@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  IonButton, IonButtons, IonContent, IonFab, IonFabButton, IonFooter, IonHeader, IonIcon, IonInput, IonItem,
+  IonButton, IonButtons, IonContent, IonFab, IonFabButton, IonFooter, IonHeader, IonIcon, IonItem,
   IonList, IonModal, IonNote, IonPage, IonSegment, IonSegmentButton, IonSelect, IonSelectOption, IonTitle, IonToolbar,
   useIonRouter, useIonToast, useIonViewWillEnter,
 } from '@ionic/react';
 import { add } from 'ionicons/icons';
 import AmountInput from '../../components/AmountInput';
+import NoteInput from '../../components/NoteInput';
 import SectionBar from '../pos/SectionBar';
 import { CURRENCIES, formatAmount, type CurrencyCode } from '../../data/currencies';
 import { toMinor } from '../../data/money';
@@ -241,10 +242,7 @@ const OhdaHome: React.FC = () => {
             )}
             <AmountInput label={`المبلغ (${CURRENCIES.find((d) => d.code === currency)?.shortAr})`}
               value={amount} onChange={setAmount} currency={currency} />
-            <IonItem>
-              <IonInput label="ملاحظة (اختياري)" labelPlacement="stacked" maxlength={NOTE_MAX} value={note}
-                onIonInput={(e) => setNote(e.detail.value ?? '')} />
-            </IonItem>
+            <NoteInput value={note} onChange={setNote} maxlength={NOTE_MAX} />
             <IonNote color="medium" className="ohda-hint">
               {handed
                 ? 'استلم المبلغ بيده: تنقص سلفتك وتنقص عهدته معاً.'

@@ -28,6 +28,16 @@ describe('ohda messages', () => {
     expect(m.whatsapp).not.toContain('أنا');
   });
 
+  it('money handed to the sender himself: he asked for it, or a loan is repaid', () => {
+    const base = { shop: 'س', recipientName: 'قايد', amount: 10000, currency: 'USD', heldAfter: 0, toHimself: true, day } as const;
+    const asked = payoutNotice({ ...base, onOrder: true }).whatsapp;
+    expect(asked).toContain('المستلم: أنت');
+    expect(asked).toContain('بناءً على: طلبك');
+    const repaid = payoutNotice({ ...base, onOrder: false }).whatsapp;
+    expect(repaid).toContain('البيان: سداد سلفة');
+    expect(repaid).not.toContain('طلب');
+  });
+
   it('below 0: he owes the shop and commits to repay', () => {
     expect(standingLine(-45000, 'USD')).toBe('عليك لنا: 450 دولار أمريكي (ملتزم بالسداد)');
     expect(standingLine(0, 'USD')).toBe('الرصيد: انتهت عهدتك ✅');

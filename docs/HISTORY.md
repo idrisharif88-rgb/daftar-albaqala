@@ -1900,6 +1900,11 @@ Device test on the Note 9 (2.7 (19), 13 tests) passed; the owner's 4 notes fixed
   «رجع إلى الدرج» (`repay`, split over all) or «سلّمته لصاحبه» (`repayTo`: one sender, a repay + a payout to himself
   in one transaction, `math.handedOver`). A payout to the sender himself has counterpart_id = trustee_id; صرف offers
   «… نفسه (صاحب العهدة)» too, which is how an OLD repayment is corrected.
+- **52.2:** a payout to the sender himself asks its own reason, with no default: «طلبها بنفسه» or «سداد سلفة سابقة»
+  (a repayment once recorded as «back in the drawer»). Same `on_order` column (1 / 0), read through
+  `payoutReason()` when counterpart_id = trustee_id; no migration. The owner refused hiding the choice.
+  `components/NoteInput.tsx` (growing textarea)
+  replaces every one-line note field: an iPhone could not slide back to the start of a long note.
 - **Drawer never below 0:** `poolView` splits the gap into `pocket` (paid for those who owe) and `overLent`.
 - Reports show loans taken / repaid / left. The PDF date is in words: an iPhone's canvas ignores the direction
   marks and reordered «2026-12-17» (the POS day report still has that line).

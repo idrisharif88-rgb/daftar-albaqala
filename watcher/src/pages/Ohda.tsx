@@ -180,7 +180,9 @@ const Ohda: React.FC = () => {
                       <h2>{line(e)}</h2>
                       <p>
                         {money(e.amount, e.currency)}
-                        {e.kind === 'payout' && e.on_order !== null && ` · ${e.on_order ? 'بتعليمات المرسل' : 'بطلب المستلم'}`}
+                        {e.kind === 'payout' && e.on_order !== null && ` · ${e.counterpart_id === e.trustee_id
+                          ? (e.on_order ? 'طلبها بنفسه' : 'سداد سلفة')
+                          : e.on_order ? 'بتعليمات المرسل' : 'بطلب المستلم'}`}
                         {' · '}<span dir="ltr">{dateTime(e.created_at)}</span>
                       </p>
                     </IonLabel>
