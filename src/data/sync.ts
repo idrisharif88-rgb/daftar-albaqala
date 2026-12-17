@@ -374,7 +374,7 @@ async function doSync(): Promise<SyncOutcome> {
         ohda_entries: batch.map((e) => ({ ...e })),
       }),
       (r) => r.ohda_entries,
-      async (acceptedIds) => { await markOhdaSynced([...acceptedIds]); },
+      async (acceptedIds, batch) => { await markOhdaSynced(batch.filter((e) => acceptedIds.has(e.id))); },
     );
 
     // Nothing was dirty, so neither push above ran and the settings never

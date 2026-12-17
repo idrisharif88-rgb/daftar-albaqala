@@ -3,11 +3,11 @@ import { useParams } from 'react-router-dom';
 import {
   IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonInput, IonItem, IonList, IonModal, IonNote,
   IonPage, IonSegment, IonSegmentButton, IonSelect, IonSelectOption, IonTitle, IonToolbar,
-  useIonToast, useIonViewWillEnter,
+  useIonAlert, useIonToast, useIonViewWillEnter,
 } from '@ionic/react';
+import AmountInput from '../../components/AmountInput';
 import { CURRENCIES, formatAmount, type CurrencyCode } from '../../data/currencies';
 import { toMinor } from '../../data/money';
-import { numericInput } from '../../lib/digits';
 import { runSync } from '../../data/sync';
 import { getSettings, messageSender } from '../../data/settings';
 import type { Customer } from '../../data/customers';
@@ -16,7 +16,7 @@ import { getPhone } from '../../lib/storage';
 import { arabicDate } from '../club/messages';
 import { trusteeView, type TrusteeView } from './math';
 import {
-  ensureSelfRecipient, getPerson, listPeople, recordIn, recordPayout, trusteeFunds, trusteeHistory, type OhdaLine,
+  NOTE_MAX, ensureSelfRecipient, getPerson, listPeople, recordIn, recordPayout, setLoanNote, trusteeFunds, trusteeHistory, type OhdaLine,
 } from './ohda';
 import { inNotice, localDay, payoutNotice, payoutReceipt, rentReceipt } from './messages';
 import { getOhdaPrefs } from './prefs';
@@ -41,6 +41,7 @@ const KIND_AR: Record<OhdaLine['kind'], string> = {
 const OhdaTrustee: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const [presentToast] = useIonToast();
+  const [presentAlert] = useIonAlert();
   const notifyContact = useContactNotifier();
   // The signed-in owner's number (kept by the session; `user` is empty after a restart).
   const ownerPhone = digits(getPhone() ?? '');
@@ -166,6 +167,28 @@ const OhdaTrustee: React.FC = () => {
     }
   };
 
+  // A loan's note can be written any time later; its amount and date cannot.
+  const editNote = (h: OhdaLine) => {
+    const { batch_id: batchId } = h;
+    if (!batchId) return;
+    void presentAlert({
+      header: `ملاحظة: ${KIND_AR[h.kind]}`,
+      message: 'تظهر عند كل صاحب عهدة تشمله هذه العملية.',
+      inputs: [{ name: 'note', type: 'textarea', value: h.note ?? '', placeholder: 'اكتب الملاحظة', attributes: { maxlength: NOTE_MAX } }],
+      buttons: [
+        { text: 'إلغاء', role: 'cancel' },
+        {
+          text: 'حفظ',
+          handler: (v: { note?: string }) => {
+            setLoanNote(batchId, v.note ?? '')
+              .then(() => { void runSync(); return load(); })
+              .catch(() => presentToast({ message: 'تعذّر حفظ الملاحظة', duration: 2500, color: 'danger' }));
+          },
+        },
+      ],
+    });
+  };
+
   // Payouts: «أنا» first (the owner taking money himself), then the receivers.
   const options = sheet === 'payout'
     ? [
@@ -182,6 +205,7 @@ const OhdaTrustee: React.FC = () => {
         <IonToolbar>
           <IonButtons slot="start"><IonBackButton defaultHref="/ohda" text="" /></IonButtons>
           <IonTitle>{person?.name ?? ''}</IonTitle>
+          <IonButtons slot="end"><IonButton routerLink={`/ohda/report/${id}`}>تقرير</IonButton></IonButtons>
         </IonToolbar>
       </IonHeader>
       <IonContent>
@@ -213,6 +237,11 @@ const OhdaTrustee: React.FC = () => {
                 <b>{KIND_AR[h.kind]}{h.otherName ? ` · ${h.otherName}` : ''}</b>
                 {h.kind === 'payout' && <em className={h.on_order ? 'ohda-tag' : 'ohda-tag ohda-tag--asked'}>{h.on_order ? 'بتعليماته' : 'بطلب المستلم'}</em>}
                 <span>{lineDate(h.created_at)}{h.note ? ` — ${h.note}` : ''}</span>
+                {h.batch_id && (
+                  <button type="button" className="ohda-note" onClick={() => editNote(h)}>
+                    {h.note ? 'تعديل الملاحظة' : 'إضافة ملاحظة'}
+                  </button>
+                )}
               </div>
               <b className={h.kind === 'payout' ? 'ohda-red' : h.kind === 'loan' || h.kind === 'repay' ? '' : 'ohda-green'}>
                 {sign(h.kind)}{formatAmount(h.amount, h.currency)}
@@ -254,10 +283,7 @@ const OhdaTrustee: React.FC = () => {
               {CURRENCIES.map((c) => <IonSegmentButton key={c.code} value={c.code}>{c.shortAr}</IonSegmentButton>)}
             </IonSegment>
             <IonList>
-              <IonItem>
-                <IonInput label="المبلغ" labelPlacement="stacked" inputmode="decimal" value={amount}
-                  onIonInput={(e) => setAmount(numericInput(e.detail.value ?? ''))} />
-              </IonItem>
+              <AmountInput value={amount} onChange={setAmount} currency={currency} />
               <IonItem>
                 <IonInput label="ملاحظة (اختياري)" labelPlacement="stacked" value={note}
                   onIonInput={(e) => setNote(e.detail.value ?? '')} />

@@ -1,3 +1,4 @@
+import type { CurrencyCode } from '../data/currencies';
 import { fromMinor } from '../data/money';
 
 // تفقيط — writing a number out in Arabic words.
@@ -8,9 +9,9 @@ import { fromMinor } from '../data/money';
 // digit read as another — words are the check on the figure, and in a book
 // about who owes whom that check is worth the extra line.
 //
-// Only the riyal total is spelled out (that is the one figure both sides argue
-// about), so the currency inflection here covers YER; other currencies keep
-// their digits and their own label.
+// In messages only the riyal total is spelled out (that is the one figure both
+// sides argue about); other currencies keep their digits and their own label.
+// An amount being typed is spelled out in every currency (amountInWords).
 
 const ONES = [
   '', 'واحد', 'اثنان', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة',
@@ -152,4 +153,28 @@ export function amountToArabicWords(
 /** Same, taking the INTEGER minor units the app stores money in. */
 export function tafqeetBaseMinor(minor: number): string {
   return amountToArabicWords(fromMinor(minor));
+}
+
+const WORDS: Record<CurrencyCode, CountedWords> = {
+  YER: YER_WORDS,
+  SAR: { one: 'ريال سعودي', two: 'ريالان سعوديان', few: 'ريالات سعودية', many: 'ريالاً سعودياً' },
+  USD: { one: 'دولار', two: 'دولاران', few: 'دولارات', many: 'دولاراً' },
+  GOLD: { one: 'جرام', two: 'جرامان', few: 'جرامات', many: 'جراماً' },
+};
+const CENTS: CountedWords = { one: 'سنت', two: 'سنتان', few: 'سنتات', many: 'سنتاً' };
+
+/**
+ * An amount in any currency, fraction included: «عشرة دولارات وخمسون سنتاً».
+ * Only the dollar's hundredths have a name people use; elsewhere they read
+ * «وخمسون من المئة» rather than being rounded away.
+ */
+export function amountInWords(minor: number, currency: CurrencyCode): string {
+  const whole = Math.floor(minor / 100);
+  const hundredths = minor % 100;
+  const main = amountToArabicWords(whole, WORDS[currency]);
+  if (hundredths === 0) return main;
+  const rest = currency === 'USD'
+    ? amountToArabicWords(hundredths, CENTS)
+    : `${numberToArabicWords(hundredths)} من المئة`;
+  return whole === 0 && currency === 'USD' ? rest : `${main} و${rest}`;
 }
