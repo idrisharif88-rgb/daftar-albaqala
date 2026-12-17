@@ -66,6 +66,21 @@ export function payoutNotice(o: {
   ]);
 }
 
+/** The sender was handed back, in cash, money the shop had borrowed from his عهدة. */
+export function handoverNotice(o: {
+  shop: string; amount: number; currency: CurrencyCode; heldAfter: number; day?: string;
+}): Messages {
+  return pack([
+    head('🤝', o.shop),
+    'إشعار سداد سلفة',
+    `سلّمناك مبلغ ${formatAmountFull(o.amount, o.currency)} ✅`,
+    'البيان: سداد سلفة أخذها المحل من عهدتك',
+    `التاريخ: ${arabicDate(o.day ?? localDay())}`,
+    '',
+    standingLine(o.heldAfter, o.currency),
+  ]);
+}
+
 /** The sender is told money was added: his transfer, or rent collected for him. */
 export function inNotice(o: {
   shop: string; kind: 'transfer' | 'rent'; tenantName?: string | null; amount: number; currency: CurrencyCode;

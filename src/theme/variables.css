@@ -1075,6 +1075,7 @@ ion-alert.mark-ask .alert-button.mark-yes { background: #1b8a2e; }
 .ohda-tag--asked { background: rgba(249, 168, 37, 0.18); }
 .ohda-hint { display: block; padding: 8px 4px; font-size: 0.85rem; line-height: 1.7; }
 
+.ohda-ask { margin: 0 0 8px; font-weight: 800; }
 .ohda-note { justify-self: start; min-height: 40px; padding: 0; background: none; font: inherit; font-size: 0.85rem; font-weight: 800;
   color: var(--ion-color-primary); text-decoration: underline; text-underline-offset: 4px; }
 /* An amount read back while it is typed (components/AmountInput.tsx). */

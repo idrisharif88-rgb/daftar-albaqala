@@ -49,6 +49,19 @@ describe('sectionReport', () => {
     expect(r.summary.at(-1)?.value).toBe('100');
   });
 
+  it('shows loans taken, repaid and left, and an empty drawer that still adds up', () => {
+    const qaid = { trusteeId: 'qaid', trusteeName: 'قايد' };
+    const r = sectionReport([
+      moveIn('2026-12-01', 395_00, qaid),
+      moveOut('2026-12-02', 10_00, fahd),
+      { ...loan('2026-12-03', 395_00), ...qaid },
+      { ...loan('2026-12-04', 200_00), ...qaid, kind: 'repay', lent: -200_00 },
+      moveOut('2026-12-04', 200_00, { ...qaid, otherId: 'qaid', otherName: 'قايد', otherRole: null }),
+    ], ALL, 'YER');
+    expect(texts(r.tables[1].rows)).toEqual([['قايد', '395', '200', '195']]);
+    expect(r.summary.map((s) => s.value)).toEqual(['195', '10', '195', '10', '0']);
+  });
+
   it('is empty, not broken, with no moves', () => {
     const r = sectionReport([], ALL, 'USD');
     expect(r.tables[0].rows).toEqual([]);
@@ -62,7 +75,7 @@ describe('trusteeReport', () => {
     expect(texts(r.tables[0].rows)).toEqual([
       ['', 'رصيد سابق', '', '100'],
       ['2026-12-03', 'صرف · محمد — دواء', '−30', '70'],
-      ['2026-12-05', 'سلفة للمتجر', '20', '70'],
+      ['2026-12-05', 'سلفة لي', '20', '70'],
     ]);
     expect(r.summary.at(-1)).toEqual({ label: 'المتبقي من عهدته', value: '70' });
   });

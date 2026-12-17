@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  splitByWeights, splitLoan, splitRepay, trusteeView, poolView, type TrusteeFunds,
+  handedOver, splitByWeights, splitLoan, splitRepay, trusteeView, poolView, type TrusteeFunds,
 } from './math';
 
 const sum = (xs: { amount: number }[]) => xs.reduce((a, s) => a + s.amount, 0);
@@ -78,6 +78,22 @@ describe('splitRepay', () => {
   });
 });
 
+describe('handedOver', () => {
+  it('leaves his عهدة too, so what the shop owes drops once, not twice', () => {
+    expect(handedOver(200, { held: 395, lent: 395 })).toBe(200);
+    expect(poolView([t('qaid', 395 - 200, 395 - 200)]).cash).toBe(0);
+  });
+
+  it('never takes him below zero when the shop had borrowed beyond his money', () => {
+    expect(handedOver(150, { held: 100, lent: 150 })).toBe(100);
+    expect(handedOver(50, { held: -10, lent: 50 })).toBe(0);
+  });
+
+  it('refuses more than the loan', () => {
+    expect(() => handedOver(201, { held: 500, lent: 200 })).toThrow();
+  });
+});
+
 describe('views', () => {
   it('a sender paid beyond his money owes the shop', () => {
     expect(trusteeView(t('a', -45000))).toEqual({ held: 0, owesShop: 45000, lent: 0, shopOwesExtra: 0 });
@@ -89,6 +105,13 @@ describe('views', () => {
 
   it('the pool: cash = held − owed to the shop − lent', () => {
     expect(poolView([t('a', 150000, 20000), t('b', 120000), t('c', -45000)]))
-      .toEqual({ held: 270000, owedToShop: 45000, lent: 20000, cash: 205000 });
+      .toEqual({ held: 270000, owedToShop: 45000, lent: 20000, cash: 205000, pocket: 0, overLent: 0 });
+  });
+
+  it('an empty drawer says why: paid for someone who owes, or borrowed beyond the pool', () => {
+    // The owner's own book, 2026-12-17: all of one sender's money borrowed, another 10 below zero.
+    expect(poolView([t('qaid', 195, 195), t('khalid', -10)]))
+      .toEqual({ held: 195, owedToShop: 10, lent: 195, cash: 0, pocket: 10, overLent: 0 });
+    expect(poolView([t('a', 100, 150), t('b', -10)])).toMatchObject({ cash: 0, pocket: 10, overLent: 50 });
   });
 });
