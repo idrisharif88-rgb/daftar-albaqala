@@ -211,6 +211,8 @@ before changing a feature.** After each phase: full write-up → HISTORY.md, one
   `/var/www/falyaktub` — the droplet has 1 GB), new version per flavor, merge, Play build, install over the real app on the phone (debug, data kept), backup status (read-only: cron jobs + newest dump).
   New files under `server/db/migrations` stop the server deploy (exit 3) until the owner has run them as root;
   migrations are never run by the script. Settings: `.deploy.env` (git-ignored, see `.deploy.env.example`).
+- **Pull requests merge oldest first** (2026-12-22): `check_merge_order` in `scripts/deploy.sh` refuses a newer one while
+  an older one is open. A PR that must wait is a GitHub draft (`gh pr ready <n> --undo`); it does not block newer ones.
 - **Secrets** live only in `server/.env` on the server (git-ignored). Never commit real passwords.
 - **Every** database query MUST filter by `user_id`.
 - Build in **vertical slices**: each step is verified working on the real server before moving on.
