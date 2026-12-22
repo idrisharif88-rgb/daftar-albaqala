@@ -223,11 +223,22 @@ PY
   ok "Pull request opened — merge it from the console when ready"
 }
 
+# Oldest first; a draft is on hold and does not block newer ones (console: merge_order.py)
+check_merge_order() {
+  local n="$1" open first
+  open="$(gh pr list --state open --limit 100 --json number,isDraft -q '.[] | "\(.number) \(.isDraft)"')" \
+    || die "Could not read the open pull requests from GitHub"
+  grep -qx "$n true" <<<"$open" && die "#$n is on hold (draft) — mark it ready on GitHub first"
+  first="$(awk '$2 == "false" { print $1 }' <<<"$open" | sort -n | head -1)"
+  if [ -n "$first" ] && [ "$first" -lt "$n" ]; then die "Not yet: #$first is still open. Please merge it first."; fi
+}
+
 cmd_merge() {
   local n="${1:-}"
   [[ "$n" =~ ^[0-9]+$ ]] || die "Give the pull request number"
   step "Merge pull request #$n"
   kv "Title" "$(gh pr view "$n" --json title -q .title)"
+  check_merge_order "$n"
   gh pr merge "$n" --merge >/dev/null
   [ "$(gh pr view "$n" --json state -q .state)" = "MERGED" ] || die "#$n was not merged"
   ok "#$n merged"
