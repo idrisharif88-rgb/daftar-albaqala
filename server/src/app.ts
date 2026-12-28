@@ -22,6 +22,8 @@ import { asyncHandler } from './asyncHandler';
 import { pool } from './db';
 import { securityHeaders } from './middleware/securityHeaders';
 import { errorReportRouter, errorAdminRouter } from './routes/errorLog';
+import { securityLog } from './security/securityLog';
+import { securityAdminRouter } from './routes/securityLog';
 
 // The configured Express app, with NO app.listen() — so tests can drive it
 // in-process (via supertest) and the real server (index.ts) can bind a port.
@@ -31,6 +33,8 @@ const app = express();
 // security headers on every answer (middleware/securityHeaders.ts).
 app.disable('x-powered-by');
 app.use(securityHeaders);
+// Refused requests and sensitive actions, for the Watcher (security/securityLog.ts).
+app.use(securityLog);
 
 // Parse JSON request bodies.
 //
@@ -148,6 +152,7 @@ app.use(
 // Watcher reads them. Mounted before /admin so its own guard runs first.
 app.use('/errors', errorReportRouter);
 app.use('/admin/errors', errorAdminRouter);
+app.use('/admin/security', securityAdminRouter);
 app.use('/admin', adminRouter);
 
 // Protected test route — returns the user named in the JWT.

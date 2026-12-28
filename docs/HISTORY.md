@@ -1912,3 +1912,13 @@ Device test on the Note 9 (2.7 (19), 13 tests) passed; the owner's 4 notes fixed
 - **iPhone tabs:** the white square over the selected tab (club + ohda headers) is gone — in ios mode the
   segment indicator is a full box, not Android's thin line.
 - Checked in Chromium (ios mode, real SQLite, sample data). ⏳ Not yet on a real iPhone or the Note 9.
+
+## Status — CODE READY (Phase 53: security log) (2026-12-28)
+- **Why:** locks existed (login throttle, admin TOTP), but nothing recorded an attempt, so an attack was invisible.
+- `security/classify.ts` decides what is worth a line; `security/securityLog.ts` (middleware, before the JSON parser)
+  writes it after the answer has left. Recorded: wrong passwords, admin-door attempts, forged tokens, lockouts,
+  unknown addresses, and sensitive successes (new account, password change, account deletion, staff and Watcher changes).
+- **Not recorded:** ordinary sync, 402, 5xx (error log), and a 401 for a token we signed that has only run out.
+- 2,000 lines an hour at most, so a flood cannot fill the droplet's disk. 90 days, then deleted. No clear button.
+- Watcher: 🛡 in the accounts toolbar → `/security`; the same event on the same account within 30 min is one row ×n.
+- `log/dayLog.ts` is the JSONL store, now shared with the error log.

@@ -1,0 +1,21 @@
+/* «سجل الأمان» (pages/SecurityLog.tsx). Day and night through Ionic's colour variables. */
+
+.sec-chips { display: flex; gap: 8px; margin-bottom: 10px; }
+.sec-chip {
+  flex: 1; min-height: 40px; border-radius: 20px; font: inherit; font-size: 0.9rem;
+  border: 1px solid var(--ion-color-step-200, #dde3de); background: transparent; color: var(--ion-text-color);
+}
+.sec-chip--on { background: var(--ion-color-primary); border-color: var(--ion-color-primary); color: var(--ion-color-primary-contrast); }
+
+.sec-row {
+  border: 1px solid var(--ion-color-step-150, #e2e8e3); border-inline-start: 5px solid #546e7a;
+  border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; background: var(--ion-color-step-50, #f7faf7);
+  font-size: 0.92rem; line-height: 1.6;
+}
+.sec-row--alert { border-inline-start-color: #c62828; }
+.sec-row--warn { border-inline-start-color: #ef6c00; }
+.sec-row__head { display: flex; gap: 8px; }
+.sec-row__count { margin-inline-start: auto; font-weight: 700; }
+.sec-muted { font-size: 0.82rem; color: var(--ion-color-medium); }
+.sec-tech { text-align: left; overflow-wrap: anywhere; font-size: 0.75rem; }
+.sec-tag { font-size: 0.75rem; color: var(--ion-color-medium); margin-inline-start: 6px; }
