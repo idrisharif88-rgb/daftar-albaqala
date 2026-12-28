@@ -996,6 +996,9 @@ const Accounts: React.FC = () => {
         <IonToolbar>
           <IonTitle>مراقب البقالة</IonTitle>
           <IonButtons slot="end">
+            <IonButton routerLink="/security" aria-label="سجل الأمان">
+              <IonIcon slot="icon-only" icon={shieldOutline} />
+            </IonButton>
             <IonButton routerLink="/errors" aria-label="سجل الأخطاء">
               <IonIcon slot="icon-only" icon={bugOutline} />
             </IonButton>

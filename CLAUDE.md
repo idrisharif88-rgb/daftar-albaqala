@@ -155,6 +155,7 @@ before changing a feature.** After each phase: full write-up → HISTORY.md, one
 - 50.1: ohda test notes fixed (pro messages, «أنا» receiver, notice titles, notices off = nobody); Watcher switch per account + view / delete / wipe ohda data. Migration **032**.
 - 51: web version for iPhone (falyaktub.shahed.uk): `npm run build:web` (`/api` same-origin), offline service worker, iPhone icons, Drive by redirect, update bar + «تحقق من التحديث». LIVE.
 - 52: «العُهد» reports (`report.ts` → screen + PDF): whole section or one person, by period and currency, print + send; `AmountInput` (digits in 3 colours + words); loan notes editable later (note only — deploy server first); iPhone tab squares fixed. 52.1: سداد asks «رجع إلى الدرج» or «سلّمته لصاحبه» (`repayTo`). 52.2: notes use `NoteInput` (grows), never a one-line `IonInput`.
+- 53: security log — refused requests + sensitive actions → `data/security/*.jsonl` (90 days), Watcher 🛡 «سجل الأمان». No migration.
 
 ## ⚠️ Rules that still bite (details in HISTORY.md)
 - **Never re-add** `SEND_SMS` (except the `direct` build type, never shipped to Play),
@@ -184,6 +185,8 @@ before changing a feature.** After each phase: full write-up → HISTORY.md, one
 - **New passwords** go through `validPassword` (server `src/auth/password.ts`, app `src/lib/password.ts`); never in login.
 - **Owner tokens** are signed only via `server/src/auth/tokens.ts` (carries `tv`); a new way to change a password must bump `token_version`.
 - `/auth/register` must answer the same for a new and a taken number — no 409, no token.
+- **Security log** (`server/src/security/`): a new sensitive route goes in `ACTIONS` (`classify.ts`). Never log
+  bodies, passwords, codes, tokens or IPs, and never add a «clear» button. `docs/privacy.html` describes it: change both together.
 
 ## Open / not done
 - **Play blockers:** paid activation outside Play (no price wording in-app); Data Safety answers;

@@ -1,5 +1,4 @@
-import { promises as fs } from 'fs';
-import path from 'path';
+import { createDayLog } from '../log/dayLog';
 
 // Crash and sync-failure reports from the apps, one JSON line each in
 // data/errors/YYYY-MM-DD.jsonl, kept 90 days. Files, not MySQL: no migration,
@@ -10,7 +9,6 @@ import path from 'path';
 // here too (not only in the app), and the reader never runs or renders it as HTML.
 
 export const KEEP_DAYS = 90;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface ErrorItem {
   kind: string;      // 'crash' | 'promise' | 'sync' | …
@@ -42,53 +40,8 @@ export function scrub(text: unknown, max: number): string {
     .slice(0, max);
 }
 
-const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-
-export function createErrorStore(dir: string, now: () => number = Date.now) {
-  let lastPrune = 0;
-
-  async function prune() {
-    if (now() - lastPrune < DAY_MS) return;
-    lastPrune = now();
-    const cutoff = dayOf(now() - KEEP_DAYS * DAY_MS);
-    const files = await fs.readdir(dir).catch(() => [] as string[]);
-    await Promise.all(files
-      .filter(f => /^\d{4}-\d{2}-\d{2}\.jsonl$/.test(f) && f.slice(0, 10) < cutoff)
-      .map(f => fs.unlink(path.join(dir, f)).catch(() => {})));
-  }
-
-  async function append(records: ErrorRecord[]) {
-    if (!records.length) return;
-    await fs.mkdir(dir, { recursive: true });
-    await fs.appendFile(
-      path.join(dir, `${dayOf(now())}.jsonl`),
-      records.map(r => JSON.stringify(r)).join('\n') + '\n',
-    );
-    await prune();
-  }
-
-  /** Records of the last `days` days, newest first. A torn last line is skipped. */
-  async function read(days: number): Promise<ErrorRecord[]> {
-    const out: ErrorRecord[] = [];
-    for (let i = 0; i < days; i++) {
-      const file = path.join(dir, `${dayOf(now() - i * DAY_MS)}.jsonl`);
-      const text = await fs.readFile(file, 'utf8').catch(() => '');
-      for (const line of text.split('\n')) {
-        if (!line) continue;
-        try { out.push(JSON.parse(line)); } catch { /* torn line */ }
-      }
-    }
-    return out.sort((a, b) => b.at - a.at);
-  }
-
-  async function clear() {
-    const files = await fs.readdir(dir).catch(() => [] as string[]);
-    await Promise.all(files.filter(f => f.endsWith('.jsonl'))
-      .map(f => fs.unlink(path.join(dir, f)).catch(() => {})));
-  }
-
-  return { append, read, clear };
-}
+export const createErrorStore = (dir: string, now: () => number = Date.now) =>
+  createDayLog<ErrorRecord>(dir, KEEP_DAYS, now);
 
 export type ErrorStore = ReturnType<typeof createErrorStore>;
 

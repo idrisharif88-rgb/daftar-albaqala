@@ -10,6 +10,7 @@ import StaffReports from './pages/StaffReports';
 import Ohda from './pages/Ohda';
 import ShopNotes from './pages/ShopNotes';
 import ErrorLog from './pages/ErrorLog';
+import SecurityLog from './pages/SecurityLog';
 
 import '@ionic/react/css/core.css';
 import '@ionic/react/css/normalize.css';
@@ -37,6 +38,9 @@ const Routes: React.FC = () => {
       </Route>
       <Route exact path="/errors">
         {authed ? <ErrorLog /> : <Redirect to="/login" />}
+      </Route>
+      <Route exact path="/security">
+        {authed ? <SecurityLog /> : <Redirect to="/login" />}
       </Route>
       <Route exact path="/accounts/:id">
         {authed ? <Book /> : <Redirect to="/login" />}
