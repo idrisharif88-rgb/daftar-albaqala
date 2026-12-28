@@ -65,6 +65,26 @@ require_current_master() {
     || die "Branch '$(git branch --show-current)' is behind origin/$BRANCH — merge or pull first."
 }
 
+# The website must not go live before the server it talks to (owner, 2026-12-28).
+# cmd_server records the commit it started, inside the droplet clone's .git; the clone's HEAD alone
+# would also count a pull whose restart failed. Exit 4: the console offers «Deploy server».
+DEPLOYED_FILE="$SERVER_DIR/.git/deployed-commit"
+require_server_deployed() {
+  step "Check the server is up to date"
+  local live waiting
+  live=$(remote "cat $DEPLOYED_FILE 2>/dev/null || true") || die "SSH to $SERVER failed"
+  if [[ "$live" =~ ^[0-9a-f]{40}$ ]] && git cat-file -e "$live^{commit}" 2>/dev/null; then
+    waiting=$(git log --oneline --no-merges "$live..HEAD" -- server ':(exclude)server/src/test' ':(exclude)server/*.md')
+    if [ -z "$waiting" ]; then ok "Server is up to date"; return; fi
+    warn "Server updates not live yet:"
+    sed 's/^/      /' <<<"$waiting"
+  else
+    warn "No record of the last server deploy"
+  fi
+  bad "Server first: deploy the server, then the website."
+  exit 4
+}
+
 # ── Commands ────────────────────────────────────────────────────────────────
 cmd_health() {
   step "Server"
@@ -129,6 +149,7 @@ cmd_server() {
     echo \"    now at \$(git log --oneline -1)\" && pm2 restart $PM2_NAME >/dev/null && sleep 4"
   if api_ok; then
     ok "Server is up"
+    remote "cd $SERVER_DIR && git rev-parse HEAD > $DEPLOYED_FILE" || warn "Could not record this deploy — the website stays locked; deploy the server again"
   else
     bad "Server not responding — last log lines:"; remote "pm2 logs $PM2_NAME --lines 30 --nostream"; exit 1
   fi
@@ -137,6 +158,7 @@ cmd_server() {
 # Website = built here (the droplet has 1 GB of memory), then copied with rsync
 cmd_web() {
   require_current_master
+  require_server_deployed
   step "Build website"
   npm run build:web 2>&1 | grep -E "built in|error" | sed 's/^/  /' || die "Build failed."
   step "Upload to $SERVER:$WEB_DIR"
