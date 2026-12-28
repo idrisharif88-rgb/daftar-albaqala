@@ -9,8 +9,9 @@ import { sendOutline } from 'ionicons/icons';
 import PosFooter from './PosFooter';
 import { CHAT_EVENT, useAuth } from '../../lib/auth';
 import {
-  ApiError, chatMessages, chatRead, chatSend, chatThreads, type ChatMessage, type ChatThread,
+  chatMessages, chatRead, chatSend, chatThreads, type ChatMessage, type ChatThread,
 } from '../../lib/api';
+import { connectionProblem } from '../../lib/serverDown';
 import { MESSAGE_MAX_CHARS } from './chatLimits';
 import { refreshChatUnread } from './chat';
 import { PosRefresher, RefreshButton, usePosRefresh } from './PosRefresh';
@@ -27,7 +28,6 @@ const hhmm = (iso: string) => {
   const p = (n: number) => String(n).padStart(2, '0');
   return Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 };
-const offline = (err: unknown) => err instanceof ApiError && err.status === 0;
 
 /** The owner's list of conversations. */
 const ThreadList: React.FC = () => {
@@ -38,7 +38,7 @@ const ThreadList: React.FC = () => {
       setThreads((await chatThreads()).threads);
       setError(null);
     } catch (err) {
-      setError(offline(err) ? 'لا يوجد اتصال بالإنترنت.' : 'تعذّر تحميل المحادثات.');
+      setError(await connectionProblem(err) ?? 'تعذّر تحميل المحادثات.');
     }
   }, []);
   useIonViewWillEnter(() => { void load(); void refreshChatUnread(); });
@@ -106,7 +106,7 @@ const Thread: React.FC<{ staffId: string; title: string; back: boolean }> = ({ s
         setTimeout(() => { void content.current?.scrollToBottom(200); }, 50);
       }
     } catch (err) {
-      setError(offline(err) ? 'لا يوجد اتصال بالإنترنت.' : 'تعذّر تحميل الرسائل.');
+      setError(await connectionProblem(err) ?? 'تعذّر تحميل الرسائل.');
     }
   }, [staffId, staff]);
 
@@ -133,7 +133,7 @@ const Thread: React.FC<{ staffId: string; title: string; back: boolean }> = ({ s
       setDraft('');
       await load();
     } catch (err) {
-      setError(offline(err) ? 'لا يوجد اتصال بالإنترنت. لم تُرسل الرسالة.' : 'تعذّر الإرسال.');
+      setError(`${await connectionProblem(err) ?? 'تعذّر الإرسال.'} لم تُرسل الرسالة.`);
     } finally {
       setSending(false);
     }

@@ -157,6 +157,8 @@ const TodayPage: React.FC = () => {
         });
       } else if (r.status === 'offline') {
         await presentToast({ message: 'لا يوجد اتصال بالإنترنت.', color: 'medium', duration: 2600 });
+      } else if (r.status === 'server') {
+        await presentToast({ message: 'العطل من خادمنا وليس من إنترنتك. مبيعاتك محفوظة على الجهاز.', color: 'warning', duration: 3000 });
       } else {
         await presentToast({ message: 'تعذّرت المزامنة. حاول مرة أخرى.', color: 'danger', duration: 2600 });
       }

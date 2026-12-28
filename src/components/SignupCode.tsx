@@ -3,6 +3,7 @@ import { IonButton, IonIcon, IonInput, IonItem, IonNote, IonSpinner, IonText, us
 import { logoWhatsapp, shieldCheckmarkOutline } from 'ionicons/icons';
 import { useAuth } from '../lib/auth';
 import { ApiError } from '../lib/api';
+import { connectionProblem } from '../lib/serverDown';
 import { toLatinDigits } from '../lib/digits';
 import { openWhatsApp } from '../lib/notify';
 import { OWNER_PHONE } from '../config';
@@ -15,7 +16,7 @@ import { FLAVOR } from '../flavors';
 // then waits for activation behind AccountLock, as before.
 
 function codeError(err: unknown): string {
-  if (!(err instanceof ApiError) || err.status === 0) return 'تعذّر الاتصال. تحقق من الإنترنت وحاول مجدداً.';
+  if (!(err instanceof ApiError)) return 'حدث خطأ غير متوقع. حاول مجدداً.';
   if (err.status === 403) return 'هذا الحساب موقوف. تواصل مع المالك.';
   // One answer for every failure (wrong / expired code, a number already in use…).
   return 'الرمز غير صحيح أو انتهت صلاحيته. إن كان لديك حساب بهذا الرقم فسجّل الدخول.';
@@ -42,7 +43,7 @@ const SignupCode: React.FC<Props> = ({ phone, password, onBack }) => {
       await confirmRegister(phone, password, code);
       // Signed in: App.tsx routes on (AccountLock until activated).
     } catch (err) {
-      setError(codeError(err));
+      setError(await connectionProblem(err) ?? codeError(err));
     } finally {
       setBusy(false);
     }

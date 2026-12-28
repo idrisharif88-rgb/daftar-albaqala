@@ -198,8 +198,13 @@ describe('POS sync — outcomes', () => {
     expect((await runPosSync(failing(403))).status).toBe('skipped');
     expect(await dirty('pos_products')).toBe(1); // still safe on the phone
   });
-  it('a dead network is "offline"', async () => {
+  it('a dead network is "offline"; a dead server behind a good network is "server"', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('failed')));
     expect((await runPosSync(failing(0))).status).toBe('offline');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null)));
+    expect((await runPosSync(failing(0))).status).toBe('server');
+    expect((await runPosSync(failing(503))).status).toBe('server');
+    vi.unstubAllGlobals();
   });
 });
 

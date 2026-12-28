@@ -26,6 +26,8 @@ export function usePosRefresh(reload: () => Promise<unknown> | unknown) {
       await reload();
       if (outcome.status === 'offline') {
         void presentToast({ message: 'لا يوجد اتصال بالإنترنت. البيانات من الجهاز.', duration: 2000, color: 'medium' });
+      } else if (outcome.status === 'server') {
+        void presentToast({ message: 'العطل من خادمنا وليس من إنترنتك. البيانات من الجهاز.', duration: 2600, color: 'warning' });
       }
     } finally {
       running.current = false;

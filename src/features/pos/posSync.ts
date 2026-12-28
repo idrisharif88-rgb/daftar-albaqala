@@ -4,6 +4,7 @@ import {
   ApiError, posSyncPull, posSyncPush,
   type PosPullResult, type PosPushBody, type PosPushResult,
 } from '../../lib/api';
+import { isServerDown } from '../../lib/serverDown';
 
 // Sync of the point-of-sale section: push what is dirty, pull what is new.
 //
@@ -21,6 +22,7 @@ export type PosSyncOutcome =
   | { status: 'ok'; pushed: number; pulled: number; refused: number }
   | { status: 'skipped' }   // 402 (sync not active) / 403 (section not enabled): nothing to do
   | { status: 'offline' }
+  | { status: 'server' }    // the internet works, our server does not
   | { status: 'error'; message: string };
 
 export interface PosSyncApi {
@@ -90,6 +92,7 @@ async function doSync(api: PosSyncApi): Promise<PosSyncOutcome> {
   } catch (err) {
     if (err instanceof ApiError) {
       if (err.status === 402 || err.status === 403) return { status: 'skipped' };
+      if (await isServerDown(err)) return { status: 'server' };
       if (err.status === 0) return { status: 'offline' };
     }
     return { status: 'error', message: err instanceof Error ? err.message : 'sync failed' };

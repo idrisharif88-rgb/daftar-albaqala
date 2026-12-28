@@ -16,6 +16,7 @@ import {
 } from './permissions';
 import { useAuth } from '../../lib/auth';
 import { ApiError, addStaff, clearManagerPin, listStaff, setManagerPin, updateStaff, type StaffMember } from '../../lib/api';
+import { connectionProblem } from '../../lib/serverDown';
 import { Share } from '@capacitor/share';
 import { createOutline, shareSocialOutline } from 'ionicons/icons';
 import { toLatinDigits } from '../../lib/digits';
@@ -37,7 +38,6 @@ import { validPassword, PASSWORD_HINT } from '../../lib/password';
 /** The server's English refusals, said in Arabic. */
 function arabicError(err: unknown): string {
   if (!(err instanceof ApiError)) return 'حدث خطأ غير متوقع';
-  if (err.status === 0) return 'لا يوجد اتصال بالإنترنت.';
   const m = err.message;
   if (m.includes('phone already in use')) return 'هذا الرقم مستخدم لحساب آخر.';
   if (m.includes('phone must be')) return 'رقم الهاتف غير صحيح.';
@@ -99,7 +99,7 @@ const StaffPage: React.FC = () => {
                   try { await Share.share({ text: `رمز المدير: ${pin}`, dialogTitle: 'مشاركة رمز المدير' }); } catch { /* cancelled */ }
                 }
               })
-              .catch((err: unknown) => { void presentToast({ message: arabicError(err), duration: 2500, color: 'danger' }); });
+              .catch(async (err: unknown) => { void presentToast({ message: await connectionProblem(err) ?? arabicError(err), duration: 2500, color: 'danger' }); });
             return true;
           },
         },
@@ -118,7 +118,7 @@ const StaffPage: React.FC = () => {
           handler: () => {
             void clearManagerPin()
               .then(() => { setPinSet(false); void presentToast({ message: 'تم حذف رمز المدير', duration: 1500, color: 'medium' }); })
-              .catch((err: unknown) => { void presentToast({ message: arabicError(err), duration: 2500, color: 'danger' }); });
+              .catch(async (err: unknown) => { void presentToast({ message: await connectionProblem(err) ?? arabicError(err), duration: 2500, color: 'danger' }); });
           },
         },
       ],
@@ -146,7 +146,7 @@ const StaffPage: React.FC = () => {
       setReportOn(res.report_enabled === true);
       setPinSet(res.manager_pin_set === true);
     } catch (err) {
-      setLoadError(arabicError(err));
+      setLoadError(await connectionProblem(err) ?? arabicError(err));
     }
   }, []);
   useIonViewWillEnter(() => { void load(); });
@@ -219,8 +219,9 @@ const StaffPage: React.FC = () => {
       await load();
     } catch (err) {
       // Shown as a message box too: a line at the foot of a long form is easy to miss.
-      setError(arabicError(err));
-      void presentAlert({ header: 'تعذّر الحفظ', message: arabicError(err), buttons: ['حسناً'] });
+      const message = await connectionProblem(err) ?? arabicError(err);
+      setError(message);
+      void presentAlert({ header: 'تعذّر الحفظ', message, buttons: ['حسناً'] });
     } finally {
       setSaving(false);
     }
