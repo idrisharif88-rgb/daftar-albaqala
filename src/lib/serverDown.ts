@@ -32,3 +32,10 @@ export async function isServerDown(err: unknown, reachable = internetReachable):
   if ([502, 503, 504].includes(err.status)) return true;
   return err.status === 0 && await reachable();
 }
+
+/** The sentence for a request that never reached a working server — ours or the
+ *  phone's fault — or null when the server did answer and the page should say why. */
+export async function connectionProblem(err: unknown, reachable = internetReachable): Promise<string | null> {
+  if (await isServerDown(err, reachable)) return 'العطل من خادمنا وليس من إنترنتك. حاول بعد قليل.';
+  return err instanceof ApiError && err.status === 0 ? 'لا يوجد اتصال بالإنترنت.' : null;
+}

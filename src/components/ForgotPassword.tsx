@@ -6,6 +6,7 @@ import {
 import { keyOutline } from 'ionicons/icons';
 import { useAuth } from '../lib/auth';
 import { ApiError, forgotPassword } from '../lib/api';
+import { connectionProblem } from '../lib/serverDown';
 import { phoneInput, toLatinDigits } from '../lib/digits';
 import { validPassword, PASSWORD_HINT } from '../lib/password';
 
@@ -16,7 +17,7 @@ import { validPassword, PASSWORD_HINT } from '../lib/password';
 // The developer never sees the password.
 
 function arabicError(err: unknown): string {
-  if (!(err instanceof ApiError) || err.status === 0) return 'تعذّر الاتصال. تحقق من الإنترنت وحاول مجدداً.';
+  if (!(err instanceof ApiError)) return 'حدث خطأ غير متوقع. حاول مجدداً.';
   const body = (err.body ?? {}) as { attempts_left?: number };
   switch (err.status) {
     case 400:
@@ -60,7 +61,7 @@ const ForgotPassword: React.FC<Props> = ({ open, phone: startPhone, onClose }) =
       await forgotPassword(phone.trim());
       setStep('reset');
     } catch (err) {
-      setError(arabicError(err));
+      setError(await connectionProblem(err) ?? arabicError(err));
     } finally {
       setBusy(false);
     }
@@ -75,7 +76,7 @@ const ForgotPassword: React.FC<Props> = ({ open, phone: startPhone, onClose }) =
       await resetPassword(phone.trim(), code, password);
       onClose(); // signed in: App.tsx routes onward
     } catch (err) {
-      setError(arabicError(err));
+      setError(await connectionProblem(err) ?? arabicError(err));
     } finally {
       setBusy(false);
     }

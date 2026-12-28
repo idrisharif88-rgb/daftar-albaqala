@@ -5,6 +5,7 @@ import {
 import { shieldCheckmarkOutline } from 'ionicons/icons';
 import { useAuth } from '../lib/auth';
 import { ApiError } from '../lib/api';
+import { connectionProblem } from '../lib/serverDown';
 import { toLatinDigits } from '../lib/digits';
 
 // Phone verification: the developer sends a 6-digit code (WhatsApp / SMS); the
@@ -18,7 +19,7 @@ export const OPEN_VERIFY_PHONE_EVENT = 'daftar:open-verify-phone';
 export const openVerifyPhone = () => window.dispatchEvent(new Event(OPEN_VERIFY_PHONE_EVENT));
 
 function arabicError(err: unknown): string {
-  if (!(err instanceof ApiError)) return 'تعذّر الاتصال. تحقق من الإنترنت وحاول مجدداً.';
+  if (!(err instanceof ApiError)) return 'حدث خطأ غير متوقع. حاول مجدداً.';
   const body = (err.body ?? {}) as { attempts_left?: number };
   switch (err.status) {
     case 400:
@@ -56,7 +57,7 @@ export const VerifyPhoneModal: React.FC = () => {
       setDone(true);
       setTimeout(() => setOpen(false), 1400);
     } catch (err) {
-      setError(arabicError(err));
+      setError(await connectionProblem(err) ?? arabicError(err));
     } finally {
       setBusy(false);
     }

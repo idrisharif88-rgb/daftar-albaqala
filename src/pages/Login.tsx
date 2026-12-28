@@ -7,6 +7,7 @@ import {
 } from '@ionic/react';
 import { useAuth } from '../lib/auth';
 import { ApiError } from '../lib/api';
+import { connectionProblem } from '../lib/serverDown';
 import { phoneInput } from '../lib/digits';
 import { openUrl } from '../lib/notify';
 import { PRIVACY_URL, POS_ENABLED } from '../config';
@@ -86,7 +87,7 @@ const Login: React.FC = () => {
         // Suspended by the owner from the Watcher app.
         setError('هذا الحساب موقوف. تواصل مع المالك.');
       } else if (err instanceof ApiError) {
-        setError(err.message);
+        setError(await connectionProblem(err) ?? err.message);
       } else {
         setError('حدث خطأ غير متوقع');
       }

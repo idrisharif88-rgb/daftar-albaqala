@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from './api';
-import { internetReachable, isServerDown } from './serverDown';
+import { connectionProblem, internetReachable, isServerDown } from './serverDown';
 
 const err = (status: number) => new ApiError(status, 'x', null);
 const yes = async () => true;
@@ -21,6 +21,12 @@ describe('server down or phone offline', () => {
   it('a refusal or a bug is neither', async () => {
     for (const s of [400, 401, 402, 403, 500]) expect(await isServerDown(err(s), yes)).toBe(false);
     expect(await isServerDown(new Error('sqlite'), yes)).toBe(false);
+  });
+  it('pages name the right culprit, and stay silent when the server answered', async () => {
+    expect(await connectionProblem(err(0), yes)).toMatch(/خادمنا/);
+    expect(await connectionProblem(err(503), no)).toMatch(/خادمنا/);
+    expect(await connectionProblem(err(0), no)).toBe('لا يوجد اتصال بالإنترنت.');
+    expect(await connectionProblem(err(403), yes)).toBeNull();
   });
   it('airplane mode is known without a request', async () => {
     const fetchMock = vi.fn();

@@ -26,7 +26,8 @@ import { systemPrintAvailable } from '../lib/systemPrint';
 import { SYNC_PROBLEM_TEXT } from '../components/SyncWarning';
 import { useAuth } from '../lib/auth';
 import { PRIVACY_URL } from '../config';
-import { deleteAccount, ApiError } from '../lib/api';
+import { deleteAccount } from '../lib/api';
+import { connectionProblem } from '../lib/serverDown';
 import { wipeLocalStore } from '../data/owner';
 import { INACTIVE_MESSAGE, SUPPORT_EMAIL } from '../data/account';
 import { NoShareTargetError, ShareCancelledError } from '../lib/shareTarget';
@@ -314,9 +315,7 @@ const Settings: React.FC = () => {
       logout(); // drops the JWT and returns to the login screen
     } catch (err) {
       await presentToast({
-        message: err instanceof ApiError && err.status === 0
-          ? 'تعذّر الاتصال بالخادم — لم يُحذف الحساب. حاول عند توفّر الإنترنت'
-          : 'تعذّر حذف الحساب. حاول مرة أخرى',
+        message: `${await connectionProblem(err) ?? 'تعذّر حذف الحساب. حاول مرة أخرى.'} لم يُحذف الحساب.`,
         color: 'danger',
         duration: 3500,
       });

@@ -1931,3 +1931,5 @@ Device test on the Note 9 (2.7 (19), 13 tests) passed; the owner's 4 notes fixed
   route that meets a dead MySQL answers 503 instead of 500. `"status":"ok"` is unchanged for the release console.
 - The heartbeat in App.tsx retries `server` too, and a known-free account still gets its Drive backup.
 - Works with an old server: only the MySQL case needs the new one.
+- `connectionProblem(err)` gives every other page the same honest sentence: chat, staff, staff report, sign-in,
+  verification, password reset, account deletion. New online pages use it; never write «لا يوجد اتصال» by hand.

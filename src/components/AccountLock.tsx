@@ -6,6 +6,7 @@ import {
 import { logoWhatsapp, shieldCheckmarkOutline, timeOutline } from 'ionicons/icons';
 import { useAuth } from '../lib/auth';
 import { ApiError } from '../lib/api';
+import { connectionProblem } from '../lib/serverDown';
 import { toLatinDigits } from '../lib/digits';
 import { openWhatsApp } from '../lib/notify';
 import { OWNER_PHONE } from '../config';
@@ -21,7 +22,7 @@ import { getPhone } from '../lib/storage';
 // Accounts from before this were all verified + activated (022/023): unchanged.
 
 function codeError(err: unknown): string {
-  if (!(err instanceof ApiError) || err.status === 0) return 'تعذّر الاتصال. تحقق من الإنترنت وحاول مجدداً.';
+  if (!(err instanceof ApiError)) return 'حدث خطأ غير متوقع. حاول مجدداً.';
   const body = (err.body ?? {}) as { attempts_left?: number };
   switch (err.status) {
     case 400:
@@ -54,7 +55,7 @@ const AccountLock: React.FC = () => {
       await verifyPhone(code);
       await refreshAccess();
     } catch (err) {
-      setError(codeError(err));
+      setError(await connectionProblem(err) ?? codeError(err));
     } finally {
       setBusy(false);
     }

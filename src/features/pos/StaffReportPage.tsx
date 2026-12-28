@@ -9,6 +9,7 @@ import {
 import PosFooter from './PosFooter';
 import { useAuth } from '../../lib/auth';
 import { ApiError, staffReport, type StaffReport } from '../../lib/api';
+import { connectionProblem } from '../../lib/serverDown';
 import { formatMinor } from '../../data/money';
 import { localDay } from './day';
 
@@ -81,10 +82,9 @@ const StaffReportPage: React.FC = () => {
       setReport(await staffReport(id, from, to));
     } catch (err) {
       setReport(null);
-      setError(err instanceof ApiError && err.status === 0 ? 'لا يوجد اتصال بالإنترنت.'
-        : err instanceof ApiError && err.status === 404 ? 'الموظف غير موجود.'
+      setError(await connectionProblem(err) ?? (err instanceof ApiError && err.status === 404 ? 'الموظف غير موجود.'
           : err instanceof ApiError && err.status === 403 ? 'التقرير غير مفعّل لهذا المتجر.'
-          : 'تعذّر تحميل التقرير.');
+          : 'تعذّر تحميل التقرير.'));
     } finally {
       setLoading(false);
     }
