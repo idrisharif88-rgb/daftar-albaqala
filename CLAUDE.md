@@ -214,6 +214,8 @@ before changing a feature.** After each phase: full write-up → HISTORY.md, one
   `/var/www/falyaktub` — the droplet has 1 GB), new version per flavor, merge, Play build, install over the real app on the phone (debug, data kept), backup status (read-only: cron jobs + newest dump).
   New files under `server/db/migrations` stop the server deploy (exit 3) until the owner has run them as root;
   migrations are never run by the script. Settings: `.deploy.env` (git-ignored, see `.deploy.env.example`).
+- **The website never goes live before the server** (2026-12-28): `require_server_deployed` in `scripts/deploy.sh` stops
+  `web` (exit 4) while commits touching `server/` are not live; the console shows «Server first». Test: `python3 scripts/test_server_first.py`.
 - **Pull requests merge oldest first** (2026-12-22): `check_merge_order` in `scripts/deploy.sh` refuses a newer one while
   an older one is open. A PR that must wait is a GitHub draft (`gh pr ready <n> --undo`); it does not block newer ones.
 - **Secrets** live only in `server/.env` on the server (git-ignored). Never commit real passwords.
