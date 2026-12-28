@@ -97,7 +97,7 @@ const AutoSync: React.FC = () => {
     const heartbeat = setInterval(() => {
       if (document.visibilityState !== 'visible') return;
       void getSyncHealth().then((h) => {
-        if (h.status === 'offline' || h.status === 'error') void runSync();
+        if (h.status === 'offline' || h.status === 'server' || h.status === 'error') void runSync();
       });
     }, 15000);
     return () => { clearInterval(heartbeat); window.removeEventListener('online', onOnline); };

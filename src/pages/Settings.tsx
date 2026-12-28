@@ -503,6 +503,7 @@ const Settings: React.FC = () => {
           htmlAttributes: { 'aria-label': 'تمت المزامنة' },
         },
         offline: { message: SYNC_PROBLEM_TEXT.offline, color: 'medium' },
+        server: { message: SYNC_PROBLEM_TEXT.server, color: 'warning' },
         subscription: { message: SYNC_PROBLEM_TEXT.subscription, color: 'warning' },
         error: { message: SYNC_PROBLEM_TEXT.error, color: 'danger' },
         partial: { message: SYNC_PROBLEM_TEXT.partial, color: 'warning' },

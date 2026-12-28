@@ -108,10 +108,10 @@ const Home: React.FC = () => {
     setSyncing(true);
     try {
       const r = await runSync({ force: true });
-      // 'error' with no answer from the server: an account already known to
+      // 'error', or our server is down: an account already known to
       // have no sync still gets its Drive backup. ('offline' does not — Drive
       // needs the network too, and the offline message is the true one.)
-      const knownFree = r.status === 'error' && !serverSync;
+      const knownFree = (r.status === 'error' || r.status === 'server') && !serverSync;
       if (r.status === 'subscription' || knownFree) {
         setServerSync(false);
         if (driveOn) {
@@ -131,6 +131,7 @@ const Home: React.FC = () => {
           htmlAttributes: { 'aria-label': 'تمت المزامنة' },
         },
         offline: { message: SYNC_PROBLEM_TEXT.offline, color: 'medium' },
+        server: { message: SYNC_PROBLEM_TEXT.server, color: 'warning' },
         subscription: { message: SYNC_PROBLEM_TEXT.subscription, color: 'warning' },
         error: { message: SYNC_PROBLEM_TEXT.error, color: 'danger' },
         partial: { message: SYNC_PROBLEM_TEXT.partial, color: 'warning' },

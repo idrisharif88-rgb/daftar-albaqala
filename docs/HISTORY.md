@@ -1922,3 +1922,12 @@ Device test on the Note 9 (2.7 (19), 13 tests) passed; the owner's 4 notes fixed
 - 2,000 lines an hour at most, so a flood cannot fill the droplet's disk. 90 days, then deleted. No clear button.
 - Watcher: 🛡 in the accounts toolbar → `/security`; the same event on the same account within 30 min is one row ×n.
 - `log/dayLog.ts` is the JSONL store, now shared with the error log.
+
+## Status — CODE READY (Phase 54: honest sync status) (2026-12-28)
+- **Why:** any request with no answer was «لا يوجد اتصال», so a server fault sent shopkeepers to their router.
+- `src/lib/serverDown.ts`: 502/503/504 = ours. No answer at all → ask one other machine (our own page on GitHub
+  Pages, HEAD, no-cors, 5 s, only after a failure); it answers = `server`, it does not = `offline`.
+- `server/src/health.ts`: `/health` runs `SELECT 1` (cached 5 s, 2 s limit) and answers 503 when MySQL is away; any
+  route that meets a dead MySQL answers 503 instead of 500. `"status":"ok"` is unchanged for the release console.
+- The heartbeat in App.tsx retries `server` too, and a known-free account still gets its Drive backup.
+- Works with an old server: only the MySQL case needs the new one.

@@ -24,6 +24,7 @@ import {
   type PushCustomer, type PushTransaction, type PushItem, type PushItemGroup, type PushClubSub,
   type PushOhdaEntry, type TableAck,
 } from '../lib/api';
+import { isServerDown } from '../lib/serverDown';
 import {
   getDirtySubscriptions, markSubscriptionsSynced, applyServerSubscription, type WireClubSub,
 } from '../features/club/subscriptions';
@@ -71,7 +72,8 @@ const PULL_PAGE = 500;
 // indicator show than to spin the radio flat.
 const MAX_PULL_PAGES = 100;
 
-export type SyncStatus = 'ok' | 'offline' | 'subscription' | 'error' | 'partial';
+// 'offline' = the phone has no internet; 'server' = it has, and our server is down.
+export type SyncStatus = 'ok' | 'offline' | 'server' | 'subscription' | 'error' | 'partial';
 
 export interface SyncOutcome {
   status: SyncStatus;
@@ -535,11 +537,13 @@ async function doSync(): Promise<SyncOutcome> {
       if (err.status === 402) {
         await setAccountActive(false); // server says not activated
         outcome = { status: 'subscription' };
+      } else if (await isServerDown(err)) {
+        outcome = { status: 'server' };
       } else if (err.status === 0) {
         outcome = { status: 'offline' };
       }
     }
-    if (outcome.status === 'error') { console.warn('sync failed', err); logError('sync', err); }
+    if (outcome.status === 'error' || outcome.status === 'server') { console.warn('sync failed', err); logError('sync', err); }
     await recordOutcome(outcome, unsynced);
     return outcome;
   }

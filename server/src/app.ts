@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import path from 'node:path';
-import express, { NextFunction, Request, Response } from 'express';
+import express from 'express';
 import authRouter from './routes/auth';
 import customersRouter from './routes/customers';
 import transactionsRouter from './routes/transactions';
@@ -20,6 +20,7 @@ import { issueTicket } from './live/hub';
 import { requireSubscription, requireNotSuspended, appOf } from './middleware/requireSubscription';
 import { asyncHandler } from './asyncHandler';
 import { pool } from './db';
+import { errorHandler, health } from './health';
 import { securityHeaders } from './middleware/securityHeaders';
 import { errorReportRouter, errorAdminRouter } from './routes/errorLog';
 import { securityLog } from './security/securityLog';
@@ -70,14 +71,8 @@ app.use((req, res, next) =>
 // directory holds exactly one file, so there is nothing else to expose.
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
-// Health check — confirms the server is alive and reachable.
-app.get('/health', (_req, res) => {
-  res.json({
-    status: 'ok',
-    service: 'daftar-api',
-    time: new Date().toISOString(),
-  });
-});
+// Health check: the process AND its database (health.ts).
+app.get('/health', asyncHandler(health));
 
 // Auth: POST /auth/register, POST /auth/login. Staff: POST /auth/staff/login.
 app.use('/auth/staff', staffAuthRouter);
@@ -189,9 +184,6 @@ app.get(
 );
 
 // Catch-all error handler (async route rejections land here).
-app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
-  console.error(err);
-  res.status(500).json({ error: 'internal server error' });
-});
+app.use(errorHandler);
 
 export default app;

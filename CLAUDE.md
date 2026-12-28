@@ -156,6 +156,7 @@ before changing a feature.** After each phase: full write-up → HISTORY.md, one
 - 51: web version for iPhone (falyaktub.shahed.uk): `npm run build:web` (`/api` same-origin), offline service worker, iPhone icons, Drive by redirect, update bar + «تحقق من التحديث». LIVE.
 - 52: «العُهد» reports (`report.ts` → screen + PDF): whole section or one person, by period and currency, print + send; `AmountInput` (digits in 3 colours + words); loan notes editable later (note only — deploy server first); iPhone tab squares fixed. 52.1: سداد asks «رجع إلى الدرج» or «سلّمته لصاحبه» (`repayTo`). 52.2: notes use `NoteInput` (grows), never a one-line `IonInput`.
 - 53: security log — refused requests + sensitive actions → `data/security/*.jsonl` (90 days), Watcher 🛡 «سجل الأمان». No migration.
+- 54: honest sync status — `offline` (phone) vs `server` (ours); `/health` asks MySQL, a dead database answers 503. No migration.
 
 ## ⚠️ Rules that still bite (details in HISTORY.md)
 - **Never re-add** `SEND_SMS` (except the `direct` build type, never shipped to Play),
@@ -192,8 +193,7 @@ before changing a feature.** After each phase: full write-up → HISTORY.md, one
 - **Play blockers:** paid activation outside Play (no price wording in-app); Data Safety answers;
   plugin-injected permissions still in the merged manifest (`ACCESS_COARSE_LOCATION`,
   `READ/WRITE_EXTERNAL_STORAGE`, `USE_BIOMETRIC/FINGERPRINT`, `VIBRATE`); edge-to-edge (Android 15).
-- **No monitoring:** external uptime check on `/health` still missing; `runSync()` reports a dead
-  server as «لا يوجد اتصال بالإنترنت».
+- **No monitoring:** external uptime check on `/health` still missing (it now covers MySQL too).
 - **Not device-tested:** many phases (11–19, 21, 24–27, 33–35, 42, 43) — see each in HISTORY.md.
 - **Printer:** no real 80mm thermal unit tested yet.
 - **Contractor app:** release + Play OAuth clients, signing, Play listing.
