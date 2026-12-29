@@ -71,6 +71,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Is there any network? (NetworkStatePlugin). No prompt. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- NO SMS PERMISSION, deliberately. The notice used to be sent in the
          background with SEND_SMS; Google Play restricts that permission to apps

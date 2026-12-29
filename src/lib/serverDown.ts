@@ -1,5 +1,6 @@
 import { ApiError } from './api';
 import { PRIVACY_URL } from '../config';
+import { phoneOffline } from './network';
 
 // Whose fault is a failed request: the phone's connection, or our server?
 // «لا يوجد اتصال» while the server is down sent the shopkeeper to restart his
@@ -11,7 +12,7 @@ const PROBE_TIMEOUT_MS = 5000;
  *  it answers when the server does not. Nothing is sent but the request itself,
  *  and only after a request to the server has already failed. */
 export async function internetReachable(): Promise<boolean> {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+  if (await phoneOffline()) return false;
   try {
     await Promise.race([
       // no-cors: only WHETHER it answers matters, not what.
