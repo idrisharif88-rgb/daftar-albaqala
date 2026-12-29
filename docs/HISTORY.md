@@ -1935,3 +1935,5 @@ Device test on the Note 9 (2.7 (19), 13 tests) passed; the owner's 4 notes fixed
   verification, password reset, account deletion. New online pages use it; never write «لا يوجد اتصال» by hand.
 
 - Follow-up (2026-12-29): `request()` in `src/lib/api.ts` fails at once when `navigator.onLine` is false; airplane mode used to wait up to 15 s.
+- Second follow-up: an always-on VPN keeps `navigator.onLine` true in airplane mode, so Android is asked for a real (non-VPN) network
+  (`NetworkStatePlugin.java`, `src/lib/network.ts`).

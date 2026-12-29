@@ -1,6 +1,7 @@
 import { API_BASE } from '../config';
 import { getToken, setToken } from './storage';
 import { FLAVOR } from '../flavors';
+import { phoneOffline } from './network';
 
 // Thin fetch wrapper around the backend. Attaches the JWT (when present) and
 // turns non-2xx responses into a typed ApiError the UI can branch on — most
@@ -35,10 +36,8 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   // account can use both). Older builds send nothing and count as grocery.
   headers['X-App'] = FLAVOR.id;
 
-  // The phone already knows it has no network (airplane mode, no signal): say so
-  // at once instead of waiting out the timeout. `true` proves nothing (Wi-Fi
-  // without internet), so only a plain `false` skips the request.
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+  // No network at all: say so at once instead of waiting out the timeout.
+  if (await phoneOffline()) {
     throw new ApiError(0, 'تعذّر الاتصال بالخادم', null);
   }
 

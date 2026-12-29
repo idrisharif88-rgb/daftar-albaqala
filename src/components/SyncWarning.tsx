@@ -52,7 +52,7 @@ export const SyncWarning: React.FC<Props> = ({ onRetry, busy, label }) => (
 // The Arabic explanation for each way a sync can end badly. Kept next to the
 // indicator so the toast and the tooltip always say the same thing.
 export const SYNC_PROBLEM_TEXT: Record<string, string> = {
-  offline: 'لا يوجد اتصال — البيانات محفوظة على الجهاز ولم تُرفع بعد',
+  offline: 'لا يوجد اتصال بالإنترنت',
   server: 'العطل من خادمنا وليس من إنترنتك — بياناتك محفوظة على جهازك وستُرفع وحدها',
   // Was «المزامنة تتطلب اشتراكاً فعّالاً». The gate is a check that the phone
   // number is real, and the wording has to say that and nothing else — no

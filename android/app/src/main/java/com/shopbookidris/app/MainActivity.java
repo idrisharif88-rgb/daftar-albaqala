@@ -22,6 +22,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         registerPlugin(SystemPrintPlugin.class);
         registerPlugin(FilePickerPlugin.class);
         registerPlugin(DevicePinPlugin.class);
+        registerPlugin(NetworkStatePlugin.class);
         registerDirectOnlyPlugins();
         super.onCreate(savedInstanceState);
         // The opening animation, played natively over the page (NativeSplash).
